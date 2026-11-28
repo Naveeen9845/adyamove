@@ -27,6 +27,7 @@ fs.mkdirSync(UPLOAD_DIR, { recursive: true });
 fs.mkdirSync(DOWNLOAD_DIR, { recursive: true });
 
 const app = express();
+app.set("trust proxy", 1);
 const PORT = Number(process.env.PORT || 3000);
 const SECRET_FILE = path.join(DATA_DIR, ".jwt_secret");
 let JWT_SECRET = process.env.JWT_SECRET;
