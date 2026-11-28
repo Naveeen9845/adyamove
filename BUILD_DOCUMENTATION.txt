@@ -1,0 +1,31 @@
+ADYAMOVE — Android APK Build & Server Guide
+===========================================
+
+1. Installed Termux Build Tools:
+   pkg install -y openjdk-17 aapt2 d8 apksigner
+
+2. Running the ADYAMOVE Web Server:
+   cd /data/user/0/ai.antigem/files/home/logs/adyamove
+   node server.js
+   Server URL: http://localhost:3000
+
+   Note on Custom Hostname:
+   - On non-rooted Android, system-wide hosts (/etc/hosts) cannot map custom names like "adyamove" to 127.0.0.1 in Chrome.
+   - Inside ADYAMOVE.apk, the app opens full-screen without showing the localhost:3000 address bar.
+
+3. APK Build Pipeline (javac + d8 + aapt2 + 4-byte align + apksigner):
+   - Compile Android stubs & MainActivity.java:
+     javac --release 11 -d classes-stubs stubs/**/*.java
+     javac --release 11 -cp classes-stubs -d classes-app src/com/adyamove/app/MainActivity.java
+   - Convert .class files to Dalvik bytecode:
+     d8 --min-api 24 --output dex classes-app/com/adyamove/app/*.class
+   - Compile & link resources + AndroidManifest.xml:
+     aapt2 compile --dir res -o res.zip
+     aapt2 link -I /system/framework/framework-res.apk --manifest AndroidManifest.xml -o linked.apk res.zip
+   - Add classes.dex and 4-byte align resources.arsc (uncompressed ZIP_STORED)
+   - Sign & verify APK:
+     apksigner sign --ks debug.keystore --ks-pass pass:android --key-pass pass:android --out /data/user/0/ai.antigem/files/home/logs/ADYAMOVE.apk aligned.apk
+     apksigner verify /data/user/0/ai.antigem/files/home/logs/ADYAMOVE.apk
+
+4. Output APK:
+   /data/user/0/ai.antigem/files/home/logs/ADYAMOVE.apk
