@@ -58,13 +58,17 @@ function setLocalProgress(id, position_sec, duration_sec) {
 
 function updateAccount() {
   const isAdmin = me?.role === "admin";
-  if ($("#who")) $("#who").textContent = me ? `Hi, ${me.name}` : "";
-  if ($("#authBtn")) $("#authBtn").textContent = me ? "Sign out" : "Sign in";
-  if ($("#bnavAuthLabel")) $("#bnavAuthLabel").textContent = me ? "Sign out" : "Sign in";
+  if ($("#who")) $("#who").textContent = isAdmin ? `Admin: ${me.name}` : "";
+  if ($("#authBtn")) $("#authBtn").textContent = isAdmin ? "Sign out" : "Admin Login";
+  if ($("#bnavAuthLabel")) $("#bnavAuthLabel").textContent = isAdmin ? "Sign out" : "Admin";
   if ($("#adminNav")) $("#adminNav").hidden = !isAdmin;
   if ($("#bnavAdmin")) $("#bnavAdmin").hidden = !isAdmin;
   if ($("#admin")) $("#admin").hidden = !isAdmin;
   if ($("#themeDots")) $("#themeDots").hidden = !isAdmin;
+  if (isAdmin) {
+    if ($("#adminCredUsername")) $("#adminCredUsername").value = me.name || "";
+    if ($("#adminCredEmail")) $("#adminCredEmail").value = me.email || "";
+  }
 }
 
 function posterStyle(t) {
@@ -308,10 +312,28 @@ async function loadTitles() {
   }
 }
 
+function getLocalSaved() {
+  try {
+    const arr = JSON.parse(localStorage.getItem("adyamove_saved") || "[]");
+    return Array.isArray(arr) ? arr.map(Number).filter(Number.isFinite) : [];
+  } catch {
+    return [];
+  }
+}
+
+function setLocalSaved(ids) {
+  localStorage.setItem("adyamove_saved", JSON.stringify(Array.from(ids)));
+}
+
 async function loadSaved() {
   savedIds = new Set();
   if (!me) {
-    $("#saved").innerHTML = '<p class="muted">Sign in to save titles to your watchlist.</p>';
+    const localIds = new Set(getLocalSaved());
+    const savedTitles = allTitles.filter((t) => localIds.has(t.id));
+    savedTitles.forEach((t) => savedIds.add(t.id));
+    $("#saved").innerHTML = savedTitles.length
+      ? savedTitles.map((t) => card(t, { saved: true })).join("")
+      : '<p class="muted">Your watchlist is empty.</p>';
     return;
   }
   try {
@@ -357,35 +379,21 @@ function showDetails(id) {
 
 function showAuth() {
   $("#modalBody").innerHTML = `
-    <h3>Welcome to ADYAMOVE</h3>
-    <div class="filters">
-      <button id="loginTab" class="active" type="button">Sign in</button>
-      <button id="registerTab" type="button">Create account</button>
-    </div>
+    <h3>Admin Login</h3>
+    <p class="muted" style="margin-top:0">Sign in with your admin username and password.</p>
     <form id="authForm">
-      <input name="name" id="nameField" placeholder="Your name" hidden>
-      <input name="email" type="email" placeholder="Email address" required>
-      <input name="password" type="password" placeholder="Password (8+ characters)" minlength="8" required>
-      <button class="primary" type="submit">Sign in</button>
+      <input name="username" type="text" placeholder="Admin username or email" required autocomplete="username">
+      <input name="password" type="password" placeholder="Password" required autocomplete="current-password">
+      <button class="primary" type="submit">Login</button>
       <p class="muted" id="authError"></p>
     </form>`;
-  let mode = "login";
-  const setMode = (m) => {
-    mode = m;
-    $("#nameField").hidden = m === "login";
-    $("#authForm button").textContent = m === "login" ? "Sign in" : "Create account";
-    $("#loginTab").classList.toggle("active", m === "login");
-    $("#registerTab").classList.toggle("active", m === "register");
-  };
-  $("#loginTab").onclick = () => setMode("login");
-  $("#registerTab").onclick = () => setMode("register");
   $("#authForm").onsubmit = async (e) => {
     e.preventDefault();
     const f = new FormData(e.target);
     try {
-      const d = await api(`/api/auth/${mode}`, {
+      const d = await api("/api/auth/login", {
         method: "POST",
-        body: JSON.stringify({ name: f.get("name"), email: f.get("email"), password: f.get("password") }),
+        body: JSON.stringify({ username: f.get("username"), password: f.get("password") }),
       });
       token = d.token;
       me = d.user;
@@ -393,9 +401,9 @@ function showAuth() {
       localStorage.setItem("adyamove_user", JSON.stringify(me));
       closeModal();
       updateAccount();
-      await Promise.all([loadSaved(), loadProgress(), loadCatalogAll(), loadTitles()]);
+      await Promise.all([loadCatalogAll(), loadSaved(), loadProgress(), loadTitles()]);
       if (me?.role === "admin") loadAdmin();
-      toast("Signed in successfully");
+      toast("Admin signed in");
     } catch (err) {
       $("#authError").textContent = err.message;
     }
@@ -587,7 +595,15 @@ function setupPlayerControls() {
 
 async function toggleSaved(id, wasSaved) {
   if (!me) {
-    showAuth();
+    const localIds = new Set(getLocalSaved());
+    if (wasSaved) localIds.delete(id);
+    else localIds.add(id);
+    setLocalSaved(localIds);
+    await loadSaved();
+    renderHero();
+    renderTrending();
+    await loadTitles();
+    toast(wasSaved ? "Removed from My List" : "Added to My List");
     return;
   }
   try {
@@ -749,6 +765,37 @@ $("#uploadForm").onsubmit = async (e) => {
   }
 };
 
+if ($("#adminCredsForm")) {
+  $("#adminCredsForm").onsubmit = async (e) => {
+    e.preventDefault();
+    const msg = $("#credsMsg");
+    msg.textContent = "Saving…";
+    const f = new FormData(e.target);
+    try {
+      const d = await api("/api/admin/credentials", {
+        method: "PUT",
+        body: JSON.stringify({
+          username: f.get("username"),
+          email: f.get("email"),
+          current_password: f.get("current_password"),
+          new_password: f.get("new_password"),
+        }),
+      });
+      token = d.token;
+      me = d.user;
+      localStorage.setItem("adyamove_token", token);
+      localStorage.setItem("adyamove_user", JSON.stringify(me));
+      e.target.querySelector('[name="current_password"]').value = "";
+      e.target.querySelector('[name="new_password"]').value = "";
+      updateAccount();
+      msg.textContent = "Admin credentials updated.";
+      toast("Admin credentials updated");
+    } catch (err) {
+      msg.textContent = err.message;
+    }
+  };
+}
+
 function renderSeriesShelf() {
   const row = document.getElementById('seriesRow');
   if (!row) return;
@@ -764,41 +811,19 @@ function initTheme() {
   localStorage.removeItem('adyamove_theme');
 }
 
-async function ensureAppUnlocked() {
-  const status = await api("/api/app-status");
-  if (status.unlocked) return;
-  const lockModal = $("#appLockModal");
-  const form = $("#appLockForm");
-  const input = $("#appLockInput");
-  const err = $("#appLockErr");
-  lockModal.classList.add("open");
-  lockModal.setAttribute("aria-hidden", "false");
-  input.focus();
-  await new Promise((resolve) => {
-    form.onsubmit = async (e) => {
-      e.preventDefault();
-      err.textContent = "";
-      try {
-        await api("/api/app-unlock", { method: "POST", body: JSON.stringify({ password: input.value }) });
-        lockModal.classList.remove("open");
-        lockModal.setAttribute("aria-hidden", "true");
-        input.value = "";
-        resolve();
-      } catch (ex) {
-        err.textContent = ex.message || "Incorrect password.";
-      }
-    };
-  });
-}
-
 async function init() {
   initTheme();
   renderOfflineDownloads();
   setupPlayerControls();
-  await ensureAppUnlocked();
+  if (me && me.role !== "admin") {
+    token = "";
+    me = null;
+    localStorage.removeItem("adyamove_token");
+    localStorage.removeItem("adyamove_user");
+  }
   updateAccount();
-  await loadSaved();
   await loadCatalogAll();
+  await loadSaved();
   await loadProgress();
   await loadTitles();
   if (me?.role === "admin") loadAdmin();

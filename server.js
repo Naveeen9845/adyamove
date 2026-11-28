@@ -39,8 +39,6 @@ if (!JWT_SECRET || JWT_SECRET.length < 24) {
     fs.writeFileSync(SECRET_FILE, JWT_SECRET, { mode: 0o600 });
   }
 }
-const APP_PASSWORD = process.env.APP_PASSWORD || process.env.ADMIN_PASSWORD || "adyamove123";
-
 const db = new Database(path.join(DATA_DIR, "adyamove.sqlite"));
 db.exec("PRAGMA journal_mode = WAL");
 db.exec(`
@@ -85,10 +83,12 @@ CREATE TABLE IF NOT EXISTS progress (
 db.exec("PRAGMA foreign_keys = ON");
 
 const count = db.prepare("SELECT COUNT(*) AS n FROM users").get().n;
-if (!count && process.env.ADMIN_EMAIL && process.env.ADMIN_PASSWORD) {
+const seedAdminName = (process.env.ADMIN_USERNAME || process.env.ADMIN_NAME || "Admin").trim();
+const seedAdminEmail = (process.env.ADMIN_EMAIL || (process.env.ADMIN_USERNAME ? `${process.env.ADMIN_USERNAME}@adyamove.local` : "")).trim().toLowerCase();
+if (!count && seedAdminEmail && process.env.ADMIN_PASSWORD) {
   const hash = bcrypt.hashSync(process.env.ADMIN_PASSWORD, 12);
   db.prepare("INSERT INTO users(name,email,password_hash,role) VALUES(?,?,?,'admin')")
-    .run(process.env.ADMIN_NAME || "Admin", process.env.ADMIN_EMAIL.toLowerCase(), hash);
+    .run(seedAdminName, seedAdminEmail, hash);
   console.log("Initial admin account created from .env");
 }
 
@@ -149,29 +149,6 @@ function auth(req, res, next) {
     next();
   } catch { return res.status(401).json({ error: "Session expired. Please sign in again." }); }
 }
-function parseCookies(req) {
-  const out = {};
-  for (const part of String(req.headers.cookie || "").split(";")) {
-    const idx = part.indexOf("=");
-    if (idx > 0) out[part.slice(0, idx).trim()] = decodeURIComponent(part.slice(idx + 1).trim());
-  }
-  return out;
-}
-function hasAppAccess(req) {
-  const gate = parseCookies(req).adyamove_gate;
-  if (gate) {
-    try { if (jwt.verify(gate, JWT_SECRET)?.gate === true) return true; } catch {}
-  }
-  const token = (req.headers.authorization || "").replace(/^Bearer\s+/i, "");
-  if (token) {
-    try { jwt.verify(token, JWT_SECRET); return true; } catch {}
-  }
-  return false;
-}
-function requireAppAccess(req, res, next) {
-  if (!hasAppAccess(req)) return res.status(401).json({ error: "App password required." });
-  next();
-}
 function admin(req, res, next) {
   if (req.user?.role !== "admin") return res.status(403).json({ error: "Admin access required." });
   next();
@@ -187,40 +164,22 @@ function titleRow(row) {
 }
 
 app.get("/api/health", (_req, res) => res.json({ ok: true, app: "ADYAMOVE" }));
-app.get("/api/app-status", (req, res) => res.json({ unlocked: hasAppAccess(req) }));
-app.post("/api/app-unlock", (req, res) => {
-  const given = crypto.createHash("sha256").update(String(req.body?.password || "")).digest();
-  const expected = crypto.createHash("sha256").update(APP_PASSWORD).digest();
-  if (!crypto.timingSafeEqual(given, expected)) {
-    return res.status(401).json({ error: "Incorrect password." });
-  }
-  const token = jwt.sign({ gate: true }, JWT_SECRET, { expiresIn: "7d" });
-  res.setHeader("Set-Cookie", `adyamove_gate=${encodeURIComponent(token)}; Path=/; HttpOnly; SameSite=Lax; Max-Age=604800`);
-  res.json({ unlocked: true });
-});
 
-app.post("/api/auth/register", async (req, res) => {
-  const { name, email, password } = req.body || {};
-  if (!name || name.trim().length < 2 || !email || !/^\S+@\S+\.\S+$/.test(email) ||
-      typeof password !== "string" || password.length < 8) {
-    return res.status(400).json({ error: "Enter a name, valid email and password (at least 8 characters)." });
-  }
-  try {
-    const hash = await bcrypt.hash(password, 12);
-    const result = db.prepare("INSERT INTO users(name,email,password_hash) VALUES(?,?,?)")
-      .run(name.trim().slice(0, 80), email.trim().toLowerCase(), hash);
-    const user = db.prepare("SELECT id,name,email,role FROM users WHERE id=?").get(result.lastInsertRowid);
-    res.status(201).json({ token: signToken(user), user: safeUser(user) });
-  } catch (e) {
-    if (String(e).includes("UNIQUE")) return res.status(409).json({ error: "That email is already registered." });
-    res.status(500).json({ error: "Could not create account." });
-  }
+app.post("/api/auth/register", (_req, res) => {
+  res.status(403).json({ error: "Public registration is disabled. Admin login only." });
 });
 app.post("/api/auth/login", async (req, res) => {
-  const { email, password } = req.body || {};
-  const user = db.prepare("SELECT * FROM users WHERE email=?").get(String(email || "").trim().toLowerCase());
-  if (!user || !(await bcrypt.compare(String(password || ""), user.password_hash)))
-    return res.status(401).json({ error: "Incorrect email or password." });
+  const { username, email, password } = req.body || {};
+  const identifier = String(username || email || "").trim().toLowerCase();
+  if (!identifier || !password) {
+    return res.status(400).json({ error: "Username and password are required." });
+  }
+  const user = db
+    .prepare("SELECT * FROM users WHERE (LOWER(email)=? OR LOWER(name)=?) AND role='admin'")
+    .get(identifier, identifier);
+  if (!user || !(await bcrypt.compare(String(password), user.password_hash))) {
+    return res.status(401).json({ error: "Incorrect username or password." });
+  }
   res.json({ token: signToken(user), user: safeUser(user) });
 });
 app.get("/api/auth/me", auth, (req, res) => {
@@ -229,7 +188,7 @@ app.get("/api/auth/me", auth, (req, res) => {
   res.json({ user });
 });
 
-app.get("/api/titles", requireAppAccess, (req, res) => {
+app.get("/api/titles", (req, res) => {
   const { q = "", language = "", type = "", genre = "" } = req.query;
   const where = ["published=1"], args = [];
   if (q) { where.push("(name LIKE ? OR description LIKE ? OR genre LIKE ?)"); args.push(`%${q}%`,`%${q}%`,`%${q}%`); }
@@ -239,12 +198,12 @@ app.get("/api/titles", requireAppAccess, (req, res) => {
   const rows = db.prepare(`SELECT * FROM titles WHERE ${where.join(" AND ")} ORDER BY created_at DESC, id DESC`).all(...args);
   res.json({ titles: rows.map(titleRow) });
 });
-app.get("/api/titles/:id", requireAppAccess, (req, res) => {
+app.get("/api/titles/:id", (req, res) => {
   const row = db.prepare("SELECT * FROM titles WHERE id=? AND published=1").get(Number(req.params.id));
   if (!row) return res.status(404).json({ error: "Title not found." });
   res.json({ title: titleRow(row) });
 });
-app.get("/api/videos/:id/stream", requireAppAccess, (req, res) => {
+app.get("/api/videos/:id/stream", (req, res) => {
   const row = db.prepare("SELECT video_file FROM titles WHERE id=? AND published=1").get(Number(req.params.id));
   if (!row?.video_file) return res.status(404).json({ error: "Video file not found." });
   const filePath = path.join(UPLOAD_DIR, path.basename(row.video_file));
@@ -265,7 +224,7 @@ app.get("/api/videos/:id/stream", requireAppAccess, (req, res) => {
   });
   fs.createReadStream(filePath, { start, end }).pipe(res);
 });
-app.get("/api/videos/:id/download", requireAppAccess, (req, res) => {
+app.get("/api/videos/:id/download", (req, res) => {
   const row = db.prepare("SELECT name, video_file, video_url FROM titles WHERE id=? AND published=1").get(Number(req.params.id));
   if (!row) return res.status(404).json({ error: "Title not found." });
   if (row.video_file) {
@@ -315,6 +274,37 @@ app.put("/api/progress/:id", auth, (req, res) => {
 app.delete("/api/progress/:id", auth, (req, res) => {
   db.prepare("DELETE FROM progress WHERE user_id=? AND title_id=?").run(req.user.id, Number(req.params.id));
   res.json({ ok: true });
+});
+
+app.put("/api/admin/credentials", auth, admin, async (req, res) => {
+  const { username, email, current_password, new_password } = req.body || {};
+  const user = db.prepare("SELECT * FROM users WHERE id=?").get(req.user.id);
+  if (!user) return res.status(404).json({ error: "Admin account not found." });
+  if (!current_password || !(await bcrypt.compare(String(current_password), user.password_hash))) {
+    return res.status(401).json({ error: "Current password is incorrect." });
+  }
+  const nextName = username !== undefined ? String(username).trim() : user.name;
+  if (nextName.length < 2) return res.status(400).json({ error: "Username must be at least 2 characters." });
+  const nextEmail = email !== undefined && String(email).trim() !== ""
+    ? String(email).trim().toLowerCase()
+    : user.email;
+  if (!/^\S+@\S+\.\S+$/.test(nextEmail)) return res.status(400).json({ error: "Enter a valid email address." });
+  let nextHash = user.password_hash;
+  if (new_password !== undefined && String(new_password) !== "") {
+    if (typeof new_password !== "string" || new_password.length < 6) {
+      return res.status(400).json({ error: "New password must be at least 6 characters." });
+    }
+    nextHash = await bcrypt.hash(new_password, 12);
+  }
+  try {
+    db.prepare("UPDATE users SET name=?, email=?, password_hash=? WHERE id=?")
+      .run(nextName.slice(0, 80), nextEmail, nextHash, user.id);
+    const updated = db.prepare("SELECT id,name,email,role FROM users WHERE id=?").get(user.id);
+    res.json({ ok: true, token: signToken(updated), user: safeUser(updated) });
+  } catch (e) {
+    if (String(e).includes("UNIQUE")) return res.status(409).json({ error: "That email is already in use." });
+    res.status(500).json({ error: "Could not update admin credentials." });
+  }
 });
 
 app.get("/api/admin/titles", auth, admin, (_req, res) => {

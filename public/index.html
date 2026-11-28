@@ -26,7 +26,7 @@
       </button>
       <input id="topSearch" class="top-search" type="search" placeholder="Search…" style="display:none">
       <span id="who" class="who"></span>
-      <button id="authBtn" class="outline" style="font-size:12px;padding:6px 14px">Sign in</button>
+      <button id="authBtn" class="outline" style="font-size:12px;padding:6px 14px">Admin Login</button>
     </div>
   </header>
 
@@ -204,6 +204,19 @@
           </div>
         </form>
         <div id="adminTitles" style="margin-top:16px"></div>
+        <form id="adminCredsForm" class="upload-form" style="margin-top:20px">
+          <h3>Admin Login Credentials</h3>
+          <div class="form-grid">
+            <label style="display:flex;flex-direction:column;gap:4px;font-size:12px;color:var(--muted)">Admin Username<input id="adminCredUsername" name="username" required minlength="2" maxlength="80" placeholder="Admin username"></label>
+            <label style="display:flex;flex-direction:column;gap:4px;font-size:12px;color:var(--muted)">Admin Email<input id="adminCredEmail" name="email" type="email" required placeholder="admin@example.com"></label>
+            <label style="display:flex;flex-direction:column;gap:4px;font-size:12px;color:var(--muted)">Current Password<input name="current_password" type="password" required placeholder="Current password"></label>
+            <label style="display:flex;flex-direction:column;gap:4px;font-size:12px;color:var(--muted)">New Password (optional)<input name="new_password" type="password" minlength="6" placeholder="New password (6+ chars)"></label>
+            <div class="span2" style="display:flex;align-items:center;gap:12px">
+              <button class="primary" type="submit">Update Credentials</button>
+              <span id="credsMsg" class="muted"></span>
+            </div>
+          </div>
+        </form>
       </div>
     </section>
   </main>
@@ -228,7 +241,7 @@
     </a>
     <button id="bnavAuth" class="bnav">
       <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
-      <small id="bnavAuthLabel">Account</small>
+      <small id="bnavAuthLabel">Admin</small>
     </button>
   </nav>
 
@@ -237,21 +250,6 @@
     <div class="dialog">
       <button id="closeModal" class="close" aria-label="Close">×</button>
       <div id="modalBody"></div>
-    </div>
-  </div>
-
-  <!-- App Lock Modal -->
-  <div id="appLockModal" class="modal" aria-hidden="true" style="z-index:200;backdrop-filter:blur(18px);">
-    <div class="modal-card" style="max-width:380px;text-align:center;">
-      <div style="font-size:40px;margin-bottom:10px">🔒</div>
-      <h2 style="margin:0 0 6px">ADYAMOVE</h2>
-      <p style="color:var(--muted);font-size:13px;margin:0 0 20px">Enter password to continue watching.</p>
-      <form id="appLockForm" style="display:flex;flex-direction:column;gap:10px;">
-        <input id="appLockInput" type="password" placeholder="Enter password" required autocomplete="current-password"
-          style="padding:12px 16px;border-radius:10px;border:1px solid var(--border);background:var(--surface-2);color:#fff;font-size:14px;outline:none">
-        <button type="submit" class="primary" style="width:100%;padding:12px">Unlock</button>
-        <small id="appLockErr" style="color:var(--danger);min-height:16px"></small>
-      </form>
     </div>
   </div>
 
