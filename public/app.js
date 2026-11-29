@@ -104,13 +104,57 @@ async function downloadForOffline(id) {
     toast("Could not download video");
   }
 }
+function renderDedicatedDownloads() {
+  const grid = $("#downloadsGrid");
+  const badge = $("#dlStorageBadge");
+  const items = Object.values(getOfflineMap());
+  if (badge) badge.textContent = `${items.length} Video${items.length === 1 ? "" : "s"}`;
+  if (!grid) return;
+  if (items.length) {
+    grid.innerHTML = items.map((t) => card(t)).join("");
+  } else {
+    grid.innerHTML = `
+      <div class="dl-empty-state" style="grid-column: 1 / -1;">
+        <svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+        <h3>No Offline Videos</h3>
+        <p>Download your favorite movies or web series to watch them offline anytime.</p>
+        <button class="primary" id="btnBrowseEmpty">Browse Movies</button>
+      </div>`;
+    const btn = $("#btnBrowseEmpty");
+    if (btn) btn.onclick = () => showDownloadsPage(false);
+  }
+}
+
+function showDownloadsPage(show = true) {
+  const dlPage = $("#downloadsPage");
+  const hero = $(".hero");
+  const mainEl = $("main");
+  if (!dlPage) return;
+  if (show) {
+    if (hero) hero.style.display = "none";
+    if (mainEl) mainEl.style.display = "none";
+    dlPage.style.display = "block";
+    renderDedicatedDownloads();
+    document.querySelectorAll("[data-bnav]").forEach((x) => x.classList.toggle("active", x.dataset.bnav === "downloads"));
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  } else {
+    dlPage.style.display = "none";
+    if (hero) hero.style.display = "";
+    if (mainEl) mainEl.style.display = "";
+    document.querySelectorAll("[data-bnav]").forEach((x) => x.classList.toggle("active", x.dataset.bnav === "top"));
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  }
+}
+
 function renderOfflineDownloads() {
   const row = $("#downloadsRow");
-  if (!row) return;
-  const items = Object.values(getOfflineMap());
-  row.innerHTML = items.length
-    ? items.map((t) => card(t)).join("")
-    : `<p class="muted">No downloaded videos yet. Click Download on any title to watch offline.</p>`;
+  if (row) {
+    const items = Object.values(getOfflineMap());
+    row.innerHTML = items.length
+      ? items.map((t) => card(t)).join("")
+      : `<p class="muted">No downloaded videos yet. Click Download on any title to watch offline.</p>`;
+  }
+  renderDedicatedDownloads();
 }
 
 function card(t, opts = {}) {
@@ -751,9 +795,49 @@ document.querySelectorAll("[data-lang]").forEach((b) => {
 });
 
 document.querySelectorAll("[data-bnav]").forEach((el) => {
-  el.onclick = () => {
+  el.onclick = (e) => {
+    if (el.dataset.bnav === "downloads") {
+      e.preventDefault();
+      history.replaceState(null, "", "#downloads");
+      showDownloadsPage(true);
+      return;
+    } else {
+      if ($("#downloadsPage") && $("#downloadsPage").style.display !== "none") {
+        showDownloadsPage(false);
+      }
+    }
     document.querySelectorAll("[data-bnav]").forEach((x) => x.classList.toggle("active", x === el));
   };
+});
+
+const dlBackBtn = $("#dlBackBtn");
+if (dlBackBtn) {
+  dlBackBtn.onclick = (e) => {
+    e.preventDefault();
+    history.replaceState(null, "", "#top");
+    showDownloadsPage(false);
+  };
+}
+
+const clearAllDlBtn = $("#clearAllDlBtn");
+if (clearAllDlBtn) {
+  clearAllDlBtn.onclick = async () => {
+    if (!confirm("Are you sure you want to clear all offline downloads?")) return;
+    localStorage.removeItem("adyamove_offline");
+    if ("caches" in window) {
+      await caches.delete("adyamove-offline-v1");
+    }
+    toast("All offline downloads cleared");
+    renderOfflineDownloads();
+  };
+}
+
+window.addEventListener("hashchange", () => {
+  if (window.location.hash === "#downloads") {
+    showDownloadsPage(true);
+  } else if ($("#downloadsPage") && $("#downloadsPage").style.display !== "none") {
+    showDownloadsPage(false);
+  }
 });
 
 document.addEventListener("click", (e) => {
@@ -849,6 +933,9 @@ function initTheme() {
 async function init() {
   initTheme();
   renderOfflineDownloads();
+  if (window.location.hash === "#downloads") {
+    showDownloadsPage(true);
+  }
   setupPlayerControls();
   await loadCatalogAll();
   await loadSaved();

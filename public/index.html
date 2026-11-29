@@ -175,6 +175,34 @@
     </section>
   </main>
 
+  <!-- ══════════ DEDICATED DOWNLOADS VIEW / HOME ══════════ -->
+  <section id="downloadsPage" class="downloads-page" style="display:none">
+    <div class="dl-page-header">
+      <button id="dlBackBtn" class="dl-back-btn" title="Back to Home">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 12H5"/><polyline points="12 19 5 12 12 5"/></svg>
+        <span>Back to Home</span>
+      </button>
+      <h1 class="dl-page-title">Offline Downloads</h1>
+      <span id="dlStorageBadge" class="dl-storage-badge">0 Videos</span>
+    </div>
+    <div class="dl-hero-card">
+      <div class="dl-hero-icon">📥</div>
+      <div class="dl-hero-text">
+        <h3>Watch Anytime, Anywhere</h3>
+        <p>Videos downloaded here are saved locally on your device for smooth offline playback without internet.</p>
+      </div>
+    </div>
+    <div class="dl-content-area">
+      <div class="section-head">
+        <h2>Downloaded Titles</h2>
+        <button id="clearAllDlBtn" class="ghost" style="font-size:12px;color:var(--danger)">Clear All</button>
+      </div>
+      <div id="downloadsGrid" class="grid">
+        <p class="muted">No downloaded videos yet.</p>
+      </div>
+    </div>
+  </section>
+
   <!-- ══════════ BOTTOM NAV (AniVortex style) ══════════ -->
   <nav class="bottom-nav">
     <a href="#top" class="bnav active" data-bnav="top">
