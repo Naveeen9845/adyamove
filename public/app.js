@@ -589,6 +589,51 @@ document.addEventListener("click", (e) => {
   if (cardEl) showDetails(Number(cardEl.dataset.open));
 });
 
+function showAdminCodePrompt() {
+  $("#modalBody").innerHTML = `
+    <h3>Admin Access</h3>
+    <p class="muted" style="margin-top:0">Enter your admin entry code.</p>
+    <form id="adminCodePromptForm" class="auth-form">
+      <div style="display:flex;gap:8px;align-items:center">
+        <input id="entryCodeInput" name="code" type="password" placeholder="Enter entry code" required autocomplete="off" style="flex:1">
+        <button id="toggleCodeBtn" class="outline" type="button" style="white-space:nowrap">Show</button>
+      </div>
+      <button class="primary" type="submit">Enter Admin</button>
+      <p class="muted" id="adminCodeErr" style="color:var(--danger);margin:0"></p>
+    </form>`;
+  $("#toggleCodeBtn").onclick = () => {
+    const inp = $("#entryCodeInput");
+    const show = inp.type === "password";
+    inp.type = show ? "text" : "password";
+    $("#toggleCodeBtn").textContent = show ? "Hide" : "Show";
+  };
+  $("#adminCodePromptForm").onsubmit = async (e) => {
+    e.preventDefault();
+    $("#adminCodeErr").textContent = "";
+    const f = new FormData(e.target);
+    try {
+      const d = await api("/api/admin/login", {
+        method: "POST",
+        body: JSON.stringify({ code: f.get("code") }),
+      });
+      localStorage.setItem("adyamove_admin_token", d.token);
+      closeModal();
+      window.location.href = "/admin";
+    } catch (err) {
+      $("#adminCodeErr").textContent = err.message;
+    }
+  };
+  openModal();
+  setTimeout(() => $("#entryCodeInput")?.focus(), 50);
+}
+
+if ($("#brandTitle")) {
+  $("#brandTitle").onclick = (e) => {
+    e.preventDefault();
+    showAdminCodePrompt();
+  };
+}
+
 function renderSeriesShelf() {
   const row = document.getElementById('seriesRow');
   if (!row) return;
