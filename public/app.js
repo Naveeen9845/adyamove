@@ -127,18 +127,42 @@ function renderDedicatedDownloads() {
 
 function showDownloadsPage(show = true) {
   const dlPage = $("#downloadsPage");
+  const setPage = $("#settingsPage");
   const hero = $(".hero");
   const mainEl = $("main");
   if (!dlPage) return;
   if (show) {
     if (hero) hero.style.display = "none";
     if (mainEl) mainEl.style.display = "none";
+    if (setPage) setPage.style.display = "none";
     dlPage.style.display = "block";
     renderDedicatedDownloads();
     document.querySelectorAll("[data-bnav]").forEach((x) => x.classList.toggle("active", x.dataset.bnav === "downloads"));
     window.scrollTo({ top: 0, behavior: "smooth" });
   } else {
     dlPage.style.display = "none";
+    if (hero) hero.style.display = "";
+    if (mainEl) mainEl.style.display = "";
+    document.querySelectorAll("[data-bnav]").forEach((x) => x.classList.toggle("active", x.dataset.bnav === "top"));
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  }
+}
+
+function showSettingsPage(show = true) {
+  const setPage = $("#settingsPage");
+  const dlPage = $("#downloadsPage");
+  const hero = $(".hero");
+  const mainEl = $("main");
+  if (!setPage) return;
+  if (show) {
+    if (hero) hero.style.display = "none";
+    if (mainEl) mainEl.style.display = "none";
+    if (dlPage) dlPage.style.display = "none";
+    setPage.style.display = "block";
+    document.querySelectorAll("[data-bnav]").forEach((x) => x.classList.toggle("active", x.dataset.bnav === "settings"));
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  } else {
+    setPage.style.display = "none";
     if (hero) hero.style.display = "";
     if (mainEl) mainEl.style.display = "";
     document.querySelectorAll("[data-bnav]").forEach((x) => x.classList.toggle("active", x.dataset.bnav === "top"));
@@ -801,9 +825,17 @@ document.querySelectorAll("[data-bnav]").forEach((el) => {
       history.replaceState(null, "", "#downloads");
       showDownloadsPage(true);
       return;
+    } else if (el.dataset.bnav === "settings") {
+      e.preventDefault();
+      history.replaceState(null, "", "#settings");
+      showSettingsPage(true);
+      return;
     } else {
       if ($("#downloadsPage") && $("#downloadsPage").style.display !== "none") {
         showDownloadsPage(false);
+      }
+      if ($("#settingsPage") && $("#settingsPage").style.display !== "none") {
+        showSettingsPage(false);
       }
     }
     document.querySelectorAll("[data-bnav]").forEach((x) => x.classList.toggle("active", x === el));
@@ -816,6 +848,45 @@ if (dlBackBtn) {
     e.preventDefault();
     history.replaceState(null, "", "#top");
     showDownloadsPage(false);
+  };
+}
+
+const settingsBackBtn = $("#settingsBackBtn");
+if (settingsBackBtn) {
+  settingsBackBtn.onclick = (e) => {
+    e.preventDefault();
+    history.replaceState(null, "", "#top");
+    showSettingsPage(false);
+  };
+}
+
+const btnOpenAdminFromSettings = $("#btnOpenAdminFromSettings");
+if (btnOpenAdminFromSettings) {
+  btnOpenAdminFromSettings.onclick = (e) => {
+    e.preventDefault();
+    showAdminCodePrompt();
+  };
+}
+
+const btnViewDownloadsFromSettings = $("#btnViewDownloadsFromSettings");
+if (btnViewDownloadsFromSettings) {
+  btnViewDownloadsFromSettings.onclick = (e) => {
+    e.preventDefault();
+    history.replaceState(null, "", "#downloads");
+    showDownloadsPage(true);
+  };
+}
+
+const btnClearCacheFromSettings = $("#btnClearCacheFromSettings");
+if (btnClearCacheFromSettings) {
+  btnClearCacheFromSettings.onclick = async () => {
+    if (!confirm("Are you sure you want to clear all offline downloads?")) return;
+    localStorage.removeItem("adyamove_offline");
+    if ("caches" in window) {
+      await caches.delete("adyamove-offline-v1");
+    }
+    toast("All offline downloads cleared");
+    renderOfflineDownloads();
   };
 }
 
@@ -835,8 +906,17 @@ if (clearAllDlBtn) {
 window.addEventListener("hashchange", () => {
   if (window.location.hash === "#downloads") {
     showDownloadsPage(true);
-  } else if ($("#downloadsPage") && $("#downloadsPage").style.display !== "none") {
-    showDownloadsPage(false);
+  } else if (window.location.hash === "#settings") {
+    showSettingsPage(true);
+  } else if (window.location.hash === "#settings") {
+    showSettingsPage(true);
+  } else {
+    if ($("#downloadsPage") && $("#downloadsPage").style.display !== "none") {
+      showDownloadsPage(false);
+    }
+    if ($("#settingsPage") && $("#settingsPage").style.display !== "none") {
+      showSettingsPage(false);
+    }
   }
 });
 
@@ -935,6 +1015,8 @@ async function init() {
   renderOfflineDownloads();
   if (window.location.hash === "#downloads") {
     showDownloadsPage(true);
+  } else if (window.location.hash === "#settings") {
+    showSettingsPage(true);
   }
   setupPlayerControls();
   await loadCatalogAll();
