@@ -815,10 +815,23 @@ async function init() {
   initTheme();
   renderOfflineDownloads();
   setupPlayerControls();
-  if (me && me.role !== "admin") {
-    token = "";
+  if (token) {
+    try {
+      const d = await api("/api/auth/me");
+      if (d.user?.role === "admin") {
+        me = d.user;
+        localStorage.setItem("adyamove_user", JSON.stringify(me));
+      } else {
+        throw new Error("Admin only");
+      }
+    } catch {
+      token = "";
+      me = null;
+      localStorage.removeItem("adyamove_token");
+      localStorage.removeItem("adyamove_user");
+    }
+  } else if (me && me.role !== "admin") {
     me = null;
-    localStorage.removeItem("adyamove_token");
     localStorage.removeItem("adyamove_user");
   }
   updateAccount();

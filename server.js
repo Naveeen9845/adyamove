@@ -82,10 +82,10 @@ CREATE TABLE IF NOT EXISTS progress (
 `);
 db.exec("PRAGMA foreign_keys = ON");
 
-const count = db.prepare("SELECT COUNT(*) AS n FROM users").get().n;
+const adminCount = db.prepare("SELECT COUNT(*) AS n FROM users WHERE role='admin'").get().n;
 const seedAdminName = (process.env.ADMIN_USERNAME || process.env.ADMIN_NAME || "Admin").trim();
-const seedAdminEmail = (process.env.ADMIN_EMAIL || (process.env.ADMIN_USERNAME ? `${process.env.ADMIN_USERNAME}@adyamove.local` : "")).trim().toLowerCase();
-if (!count && seedAdminEmail && process.env.ADMIN_PASSWORD) {
+const seedAdminEmail = (process.env.ADMIN_EMAIL || `${seedAdminName.toLowerCase().replace(/[^a-z0-9._-]+/g, "") || "admin"}@adyamove.local`).trim().toLowerCase();
+if (!adminCount && seedAdminEmail && process.env.ADMIN_PASSWORD) {
   const hash = bcrypt.hashSync(process.env.ADMIN_PASSWORD, 12);
   db.prepare("INSERT INTO users(name,email,password_hash,role) VALUES(?,?,?,'admin')")
     .run(seedAdminName, seedAdminEmail, hash);
@@ -110,7 +110,7 @@ app.use(helmet({
 app.use(express.json({ limit: "1mb" }));
 app.use(express.static(path.join(ROOT, "public"), {
   setHeaders(res, filePath) {
-    if (filePath.endsWith('.js') || filePath.endsWith('.css')) {
+    if (filePath.endsWith('.html') || filePath.endsWith('.js') || filePath.endsWith('.css')) {
       res.setHeader('Cache-Control', 'no-cache, no-store, must-revalidate');
       res.setHeader('Pragma', 'no-cache');
       res.setHeader('Expires', '0');
@@ -345,7 +345,10 @@ app.delete("/api/admin/titles/:id", auth, admin, (req, res) => {
   res.json({ ok: true });
 });
 
-app.get("*", (_req, res) => res.sendFile(path.join(ROOT, "public", "index.html")));
+app.get("*", (_req, res) => {
+  res.setHeader('Cache-Control', 'no-cache, no-store, must-revalidate');
+  res.sendFile(path.join(ROOT, "public", "index.html"));
+});
 app.use((err, _req, res, _next) => {
   console.error(err);
   if (err instanceof multer.MulterError) return res.status(400).json({ error: err.code === "LIMIT_FILE_SIZE" ? "Video exceeds upload size limit." : err.message });
