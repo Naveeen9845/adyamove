@@ -125,9 +125,10 @@ router.put("/api/admin/titles/:id", authAdmin, (req, res) => {
   const exists = db.prepare("SELECT id FROM titles WHERE id=?").get(id);
   if (!exists) return res.status(404).json({ error: "Title not found." });
   if (b.video_url && !validHttpUrl(b.video_url)) return res.status(400).json({ error: "Invalid video URL." });
+  if (b.poster_url && !validHttpUrl(b.poster_url)) return res.status(400).json({ error: "Invalid poster URL." });
   db.prepare(`UPDATE titles SET name=COALESCE(?,name), description=COALESCE(?,description),
-    published=COALESCE(?,published), video_url=COALESCE(?,video_url) WHERE id=?`)
-    .run(b.name ?? null, b.description ?? null, b.published === undefined ? null : (b.published ? 1 : 0), b.video_url ?? null, id);
+    published=COALESCE(?,published), video_url=COALESCE(?,video_url), poster_url=COALESCE(?,poster_url) WHERE id=?`)
+    .run(b.name ?? null, b.description ?? null, b.published === undefined ? null : (b.published ? 1 : 0), b.video_url ?? null, b.poster_url ?? null, id);
   res.json({ ok: true });
 });
 
