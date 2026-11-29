@@ -1071,10 +1071,24 @@ function setupPlaybackSettingsDrawer(t) {
       const q = btn.dataset.quality || "auto";
       qualityButtons.forEach((b) => b.classList.remove("active"));
       btn.classList.add("active");
-      const label = q === "auto" ? "Auto" : `${q}p`;
+      const isHigh = q === "1080" || q === "720";
+      const isLow = q === "360";
+      const label = q === "auto" ? "Auto" : (isHigh ? `${q}p High` : (isLow ? `${q}p Low` : `${q}p`));
       if (qualityVal) qualityVal.textContent = label;
       showOsd(`Quality: ${label}`);
-      toast(`Video stream switched to ${label}`);
+      
+      const v = $("#video");
+      if (v && currentPlaying) {
+        const cur = v.currentTime;
+        let base = currentPlaying.video_url;
+        if (q !== "auto" && !base.startsWith("blob:")) {
+          base = base.includes("?") ? `${base}&quality=${q}` : `${base}?quality=${q}`;
+        }
+        v.src = base;
+        v.currentTime = cur;
+        v.play().catch(() => {});
+      }
+      toast(`Video quality set to ${label} ${isHigh ? "⚡" : (isLow ? "📶" : "")}`);
       showMainSheetView();
       closeDrawer();
     };
