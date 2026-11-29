@@ -25,8 +25,6 @@
         <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><line x1="16.5" y1="16.5" x2="22" y2="22"/></svg>
       </button>
       <input id="topSearch" class="top-search" type="search" placeholder="Search…" style="display:none">
-      <span id="who" class="who"></span>
-      <button id="authBtn" class="outline" style="font-size:12px;padding:6px 14px">Admin</button>
     </div>
   </header>
 
@@ -175,48 +173,6 @@
       </div>
       <div id="downloadsRow" class="grid"><p class="muted">No downloaded videos yet.</p></div>
     </section>
-
-    <!-- Admin -->
-    <section id="admin" hidden>
-      <div class="section-head" style="padding:20px 16px 0">
-        <div>
-          <small class="eyebrow">ADMIN STUDIO</small>
-          <h2>Publish &amp; Manage</h2>
-        </div>
-      </div>
-      <div style="padding:0 16px">
-        <form id="uploadForm" class="upload-form">
-          <h3>Add New Title</h3>
-          <div class="form-grid">
-            <label style="display:flex;flex-direction:column;gap:4px;font-size:12px;color:var(--muted)">Title<input name="name" required maxlength="160" placeholder="Movie or series title"></label>
-            <label style="display:flex;flex-direction:column;gap:4px;font-size:12px;color:var(--muted)">Type<select name="type"><option value="movie">Movie</option><option value="series">Web Series</option></select></label>
-            <label style="display:flex;flex-direction:column;gap:4px;font-size:12px;color:var(--muted)">Language<select name="language"><option>Kannada</option><option>Telugu</option><option>Tamil</option><option>Hindi</option><option>English</option></select></label>
-            <label style="display:flex;flex-direction:column;gap:4px;font-size:12px;color:var(--muted)">Genre<input name="genre" placeholder="Drama, Action…"></label>
-            <label style="display:flex;flex-direction:column;gap:4px;font-size:12px;color:var(--muted)">Year<input name="year" type="number" min="1900" max="2100" placeholder="2025"></label>
-            <label style="display:flex;flex-direction:column;gap:4px;font-size:12px;color:var(--muted)">Poster URL<input name="poster_url" type="url" placeholder="https://…/poster.jpg"></label>
-            <label class="span2" style="display:flex;flex-direction:column;gap:4px;font-size:12px;color:var(--muted)">Video URL (MP4/WebM/M3U8)<input name="video_url" type="url" placeholder="https://…/movie.mp4"></label>
-            <label class="span2" style="display:flex;flex-direction:column;gap:4px;font-size:12px;color:var(--muted)">Or Upload Video File<input name="video" type="file" accept="video/mp4,video/webm,video/ogg,video/quicktime"></label>
-            <label class="span2" style="display:flex;flex-direction:column;gap:4px;font-size:12px;color:var(--muted)">Description<textarea name="description" rows="3" placeholder="Short synopsis…"></textarea></label>
-            <div class="span2" style="display:flex;align-items:center;gap:12px">
-              <button class="primary" type="submit">Publish Title</button>
-              <span id="uploadMsg" class="muted"></span>
-            </div>
-          </div>
-        </form>
-        <div id="adminTitles" style="margin-top:16px"></div>
-        <form id="adminCodeForm" class="upload-form" style="margin-top:20px">
-          <h3>Admin Entry Code</h3>
-          <div class="form-grid">
-            <label style="display:flex;flex-direction:column;gap:4px;font-size:12px;color:var(--muted)">Current Entry Code<input name="current_code" type="password" required autocomplete="off" placeholder="Current entry code"></label>
-            <label style="display:flex;flex-direction:column;gap:4px;font-size:12px;color:var(--muted)">New Entry Code<input name="new_code" type="password" required minlength="4" autocomplete="off" placeholder="New entry code (4+ chars)"></label>
-            <div class="span2" style="display:flex;align-items:center;gap:12px">
-              <button class="primary" type="submit">Update Entry Code</button>
-              <span id="codeMsg" class="muted"></span>
-            </div>
-          </div>
-        </form>
-      </div>
-    </section>
   </main>
 
   <!-- ══════════ BOTTOM NAV (AniVortex style) ══════════ -->
@@ -229,18 +185,14 @@
       <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2z"/><path d="M9.5 8.5l5 3.5-5 3.5V8.5z" fill="currentColor" stroke="none"/></svg>
       <small>web series</small>
     </a>
+    <a href="#my-list" class="bnav" data-bnav="my-list">
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"/></svg>
+      <small>My List</small>
+    </a>
     <a href="#downloads" class="bnav" data-bnav="downloads" id="bnavDownloads">
       <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
       <small>Downloads</small>
     </a>
-    <a href="#admin" class="bnav" data-bnav="admin" id="bnavAdmin" hidden>
-      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
-      <small>Admin</small>
-    </a>
-    <button id="bnavAuth" class="bnav">
-      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
-      <small id="bnavAuthLabel">Admin</small>
-    </button>
   </nav>
 
   <!-- Auth / Details Modal -->

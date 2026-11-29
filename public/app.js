@@ -1,6 +1,4 @@
 const $ = (s) => document.querySelector(s);
-let token = localStorage.getItem("adyamove_token") || "";
-let me = JSON.parse(localStorage.getItem("adyamove_user") || "null");
 let language = "All";
 let genre = "All";
 let allTitles = [];
@@ -25,7 +23,6 @@ function toast(msg) {
 
 async function api(url, options = {}) {
   const headers = { ...(options.headers || {}) };
-  if (token) headers.Authorization = `Bearer ${token}`;
   if (options.body && !(options.body instanceof FormData)) headers["Content-Type"] = "application/json";
   const r = await fetch(url, { ...options, headers });
   const data = await r.json().catch(() => ({}));
@@ -54,17 +51,6 @@ function setLocalProgress(id, position_sec, duration_sec) {
   const map = getLocalProgress();
   map[String(id)] = { position_sec, duration_sec, updated_at: Date.now() };
   localStorage.setItem("adyamove_progress", JSON.stringify(map));
-}
-
-function updateAccount() {
-  const isAdmin = me?.role === "admin";
-  if ($("#who")) $("#who").textContent = isAdmin ? "Admin" : "";
-  if ($("#authBtn")) $("#authBtn").textContent = isAdmin ? "Sign out" : "Admin";
-  if ($("#bnavAuthLabel")) $("#bnavAuthLabel").textContent = isAdmin ? "Sign out" : "Admin";
-  if ($("#adminNav")) $("#adminNav").hidden = !isAdmin;
-  if ($("#bnavAdmin")) $("#bnavAdmin").hidden = !isAdmin;
-  if ($("#admin")) $("#admin").hidden = !isAdmin;
-  if ($("#themeDots")) $("#themeDots").hidden = !isAdmin;
 }
 
 function posterStyle(t) {
@@ -248,7 +234,7 @@ function renderTrending() {
   const row = $("#trendingRow");
   row.innerHTML = allTitles.length
     ? allTitles.slice(0, 10).map((t) => card(t)).join("")
-    : `<p class="muted">No titles yet. Sign in as admin to add content.</p>`;
+    : `<p class="muted">No titles published yet.</p>`;
 }
 
 function renderContinue() {
@@ -270,16 +256,6 @@ async function loadProgress() {
   Object.entries(local).forEach(([id, v]) => {
     progressMap.set(Number(id), v);
   });
-  if (me) {
-    try {
-      const d = await api("/api/progress");
-      (d.progress || []).forEach((p) => {
-        progressMap.set(p.id, { position_sec: p.position_sec, duration_sec: p.duration_sec, updated_at: p.updated_at });
-      });
-    } catch {
-      /* ignore if session expired */
-    }
-  }
   renderContinue();
 }
 
@@ -323,24 +299,12 @@ function setLocalSaved(ids) {
 
 async function loadSaved() {
   savedIds = new Set();
-  if (!me) {
-    const localIds = new Set(getLocalSaved());
-    const savedTitles = allTitles.filter((t) => localIds.has(t.id));
-    savedTitles.forEach((t) => savedIds.add(t.id));
-    $("#saved").innerHTML = savedTitles.length
-      ? savedTitles.map((t) => card(t, { saved: true })).join("")
-      : '<p class="muted">Your watchlist is empty.</p>';
-    return;
-  }
-  try {
-    const d = await api("/api/watchlist");
-    (d.titles || []).forEach((t) => savedIds.add(t.id));
-    $("#saved").innerHTML = d.titles.length
-      ? d.titles.map((t) => card(t, { saved: true })).join("")
-      : '<p class="muted">Your watchlist is empty.</p>';
-  } catch (e) {
-    $("#saved").innerHTML = `<p class="muted">${esc(e.message)}</p>`;
-  }
+  const localIds = new Set(getLocalSaved());
+  const savedTitles = allTitles.filter((t) => localIds.has(t.id));
+  savedTitles.forEach((t) => savedIds.add(t.id));
+  $("#saved").innerHTML = savedTitles.length
+    ? savedTitles.map((t) => card(t, { saved: true })).join("")
+    : '<p class="muted">Your watchlist is empty.</p>';
 }
 
 function showDetails(id) {
@@ -373,49 +337,6 @@ function showDetails(id) {
   openModal();
 }
 
-function showAuth() {
-  $("#modalBody").innerHTML = `
-    <h3>Admin Access</h3>
-    <p class="muted" style="margin-top:0">Enter the admin entry code.</p>
-    <form id="authForm">
-      <div style="display:flex;gap:8px;align-items:center">
-        <input id="entryCodeInput" name="code" type="password" placeholder="Enter entry code" required autocomplete="off" style="flex:1">
-        <button id="toggleCodeBtn" class="outline" type="button" style="white-space:nowrap">Show</button>
-      </div>
-      <button class="primary" type="submit">Enter Admin</button>
-      <p class="muted" id="authError"></p>
-    </form>`;
-  $("#toggleCodeBtn").onclick = () => {
-    const inp = $("#entryCodeInput");
-    const show = inp.type === "password";
-    inp.type = show ? "text" : "password";
-    $("#toggleCodeBtn").textContent = show ? "Hide" : "Show";
-  };
-  $("#authForm").onsubmit = async (e) => {
-    e.preventDefault();
-    const f = new FormData(e.target);
-    try {
-      const d = await api("/api/auth/login", {
-        method: "POST",
-        body: JSON.stringify({ code: f.get("code") }),
-      });
-      token = d.token;
-      me = d.user;
-      localStorage.setItem("adyamove_token", token);
-      localStorage.setItem("adyamove_user", JSON.stringify(me));
-      closeModal();
-      updateAccount();
-      await Promise.all([loadCatalogAll(), loadSaved(), loadProgress(), loadTitles()]);
-      if (me?.role === "admin") loadAdmin();
-      toast("Admin unlocked");
-    } catch (err) {
-      $("#authError").textContent = err.message;
-    }
-  };
-  openModal();
-  setTimeout(() => $("#entryCodeInput")?.focus(), 50);
-}
-
 function openModal() {
   $("#modal").classList.add("open");
   $("#modal").setAttribute("aria-hidden", "false");
@@ -436,12 +357,6 @@ async function savePlaybackProgress(force = false) {
   lastSavedAt = now;
   setLocalProgress(currentPlaying.id, pos, dur);
   progressMap.set(currentPlaying.id, { position_sec: pos, duration_sec: dur, updated_at: new Date().toISOString() });
-  if (me) {
-    api(`/api/progress/${currentPlaying.id}`, {
-      method: "PUT",
-      body: JSON.stringify({ position_sec: pos, duration_sec: dur }),
-    }).catch(() => {});
-  }
 }
 
 async function play(id) {
@@ -599,73 +514,17 @@ function setupPlayerControls() {
 }
 
 async function toggleSaved(id, wasSaved) {
-  if (!me) {
-    const localIds = new Set(getLocalSaved());
-    if (wasSaved) localIds.delete(id);
-    else localIds.add(id);
-    setLocalSaved(localIds);
-    await loadSaved();
-    renderHero();
-    renderTrending();
-    await loadTitles();
-    toast(wasSaved ? "Removed from My List" : "Added to My List");
-    return;
-  }
-  try {
-    if (wasSaved) await api(`/api/watchlist/${id}`, { method: "DELETE" });
-    else await api(`/api/watchlist/${id}`, { method: "POST" });
-    await loadSaved();
-    renderHero();
-    renderTrending();
-    await loadTitles();
-    toast(wasSaved ? "Removed from My List" : "Added to My List");
-  } catch (e) {
-    toast(e.message);
-  }
+  const localIds = new Set(getLocalSaved());
+  if (wasSaved) localIds.delete(id);
+  else localIds.add(id);
+  setLocalSaved(localIds);
+  await loadSaved();
+  renderHero();
+  renderTrending();
+  await loadTitles();
+  toast(wasSaved ? "Removed from My List" : "Added to My List");
 }
 
-async function loadAdmin() {
-  if (me?.role !== "admin") return;
-  try {
-    const d = await api("/api/admin/titles");
-    $("#adminTitles").innerHTML =
-      `<h3>Manage titles (${d.titles.length})</h3>` +
-      d.titles
-        .map(
-          (t) => `
-          <div class="admin-row">
-            <div>
-              <b>${esc(t.name)}</b>
-              <div class="meta">${esc(t.type)} · ${esc(t.language)}${t.year ? ` · ${t.year}` : ""} · ${t.published ? "Published" : "Hidden"}</div>
-            </div>
-            <div class="admin-row-actions">
-              <button class="outline" data-play="${t.id}">▶ Play</button>
-              <button class="outline" data-toggle-pub="${t.id}" data-pub="${t.published}">${t.published ? "Unpublish" : "Publish"}</button>
-              <button class="outline" data-delete="${t.id}">Delete</button>
-            </div>
-          </div>`
-        )
-        .join("");
-  } catch (e) {
-    toast(e.message);
-  }
-}
-
-$("#authBtn").onclick = () => {
-  if (me) {
-    token = "";
-    me = null;
-    localStorage.removeItem("adyamove_token");
-    localStorage.removeItem("adyamove_user");
-    updateAccount();
-    loadSaved();
-    loadProgress();
-    loadCatalogAll();
-    loadTitles();
-    toast("Signed out");
-  } else showAuth();
-};
-$("#bnavAuth").onclick = () => $("#authBtn").click();
 $("#closeModal").onclick = closeModal;
 $("#closePlayer").onclick = closePlayer;
 $("#modal").onclick = (e) => {
@@ -726,72 +585,9 @@ document.addEventListener("click", (e) => {
     toggleSaved(Number(s.dataset.save), s.dataset.saved === "true");
     return;
   }
-  const pub = e.target.closest("[data-toggle-pub]");
-  if (pub) {
-    const nextPub = pub.dataset.pub !== "1";
-    api(`/api/admin/titles/${pub.dataset.togglePub}`, {
-      method: "PUT",
-      body: JSON.stringify({ published: nextPub }),
-    })
-      .then(async () => {
-        toast(nextPub ? "Title published" : "Title unpublished");
-        await Promise.all([loadAdmin(), loadCatalogAll(), loadTitles(), loadSaved()]);
-      })
-      .catch((x) => toast(x.message));
-    return;
-  }
-  const d = e.target.closest("[data-delete]");
-  if (d) {
-    api(`/api/admin/titles/${d.dataset.delete}`, { method: "DELETE" })
-      .then(async () => {
-        toast("Title deleted");
-        await Promise.all([loadAdmin(), loadCatalogAll(), loadTitles(), loadSaved(), loadProgress()]);
-      })
-      .catch((x) => toast(x.message));
-    return;
-  }
   const cardEl = e.target.closest("[data-open]");
   if (cardEl) showDetails(Number(cardEl.dataset.open));
 });
-
-$("#uploadForm").onsubmit = async (e) => {
-  e.preventDefault();
-  const msg = $("#uploadMsg");
-  msg.textContent = "Uploading…";
-  try {
-    const form = new FormData(e.target);
-    await api("/api/admin/titles", { method: "POST", body: form });
-    e.target.reset();
-    msg.textContent = "Published successfully.";
-    toast("Title published");
-    await Promise.all([loadAdmin(), loadCatalogAll(), loadTitles()]);
-  } catch (err) {
-    msg.textContent = err.message;
-  }
-};
-
-if ($("#adminCodeForm")) {
-  $("#adminCodeForm").onsubmit = async (e) => {
-    e.preventDefault();
-    const msg = $("#codeMsg");
-    msg.textContent = "Saving…";
-    const f = new FormData(e.target);
-    try {
-      await api("/api/admin/code", {
-        method: "PUT",
-        body: JSON.stringify({
-          current_code: f.get("current_code"),
-          new_code: f.get("new_code"),
-        }),
-      });
-      e.target.reset();
-      msg.textContent = "Entry code updated.";
-      toast("Entry code updated");
-    } catch (err) {
-      msg.textContent = err.message;
-    }
-  };
-}
 
 function renderSeriesShelf() {
   const row = document.getElementById('seriesRow');
@@ -799,7 +595,7 @@ function renderSeriesShelf() {
   const series = allTitles.filter(t => t.type === 'series');
   row.innerHTML = series.length
     ? series.slice(0, 10).map(t => card(t)).join('')
-    : `<p style="color:var(--muted);padding:12px;">No web series yet. Admin can add them.</p>`;
+    : `<p style="color:var(--muted);padding:12px;">No web series yet.</p>`;
 }
 
 function initTheme() {
@@ -812,30 +608,9 @@ async function init() {
   initTheme();
   renderOfflineDownloads();
   setupPlayerControls();
-  if (token) {
-    try {
-      const d = await api("/api/auth/me");
-      if (d.user?.role === "admin") {
-        me = d.user;
-        localStorage.setItem("adyamove_user", JSON.stringify(me));
-      } else {
-        throw new Error("Admin only");
-      }
-    } catch {
-      token = "";
-      me = null;
-      localStorage.removeItem("adyamove_token");
-      localStorage.removeItem("adyamove_user");
-    }
-  } else if (me && me.role !== "admin") {
-    me = null;
-    localStorage.removeItem("adyamove_user");
-  }
-  updateAccount();
   await loadCatalogAll();
   await loadSaved();
   await loadProgress();
   await loadTitles();
-  if (me?.role === "admin") loadAdmin();
 }
 init().catch((e) => toast(e.message));

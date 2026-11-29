@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#000000">
+  <meta name="robots" content="noindex,nofollow">
+  <title>ADYAMOVE — Admin Studio</title>
+  <link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+  <header class="top">
+    <a class="brand" href="/">
+      <svg width="32" height="32" viewBox="0 0 32 32" fill="none" style="vertical-align:middle;margin-right:4px">
+        <rect width="32" height="32" rx="8" fill="#a855f7"/>
+        <text x="6" y="23" font-family="Arial Black,Arial" font-weight="900" font-size="18" fill="#fff">🐼</text>
+      </svg>
+      ADYA<span>MOVE</span>
+    </a>
+    <span class="top-tagline">Admin Studio</span>
+    <div class="top-actions">
+      <a href="/" class="outline" style="font-size:12px;padding:6px 14px;text-decoration:none">View Site</a>
+      <button id="signOutBtn" class="outline" style="font-size:12px;padding:6px 14px" hidden>Sign out</button>
+    </div>
+  </header>
+
+  <main style="padding-top:84px;padding-bottom:60px;max-width:960px;margin:0 auto">
+    <section id="adminGate" style="padding:40px 16px;display:flex;justify-content:center">
+      <div class="upload-form" style="max-width:400px;width:100%;margin-top:0">
+        <small class="eyebrow">ADMIN ACCESS</small>
+        <h2 style="margin:6px 0 6px">Enter Admin Code</h2>
+        <p class="muted" style="margin:0 0 16px;font-size:13px">Separate admin control panel. Enter your single entry code.</p>
+        <form id="adminGateForm" style="display:flex;flex-direction:column;gap:10px">
+          <div style="display:flex;gap:8px;align-items:center">
+            <input id="entryCodeInput" name="code" type="password" placeholder="Enter entry code" required autocomplete="off" style="flex:1">
+            <button id="toggleCodeBtn" class="outline" type="button" style="white-space:nowrap;padding:9px 12px">Show</button>
+          </div>
+          <button class="primary" type="submit" style="margin-top:4px">Enter Admin</button>
+          <p class="muted" id="gateError" style="color:var(--danger);min-height:18px;margin:0"></p>
+        </form>
+      </div>
+    </section>
+
+    <section id="adminStudio" hidden style="padding:0 16px">
+      <div class="section-head" style="padding:12px 0 0">
+        <div>
+          <small class="eyebrow">ADMIN STUDIO</small>
+          <h2>Publish &amp; Manage</h2>
+        </div>
+      </div>
+
+      <form id="uploadForm" class="upload-form">
+        <h3>Add New Title</h3>
+        <div class="form-grid">
+          <label style="display:flex;flex-direction:column;gap:4px;font-size:12px;color:var(--muted)">Title<input name="name" required maxlength="160" placeholder="Movie or series title"></label>
+          <label style="display:flex;flex-direction:column;gap:4px;font-size:12px;color:var(--muted)">Type<select name="type"><option value="movie">Movie</option><option value="series">Web Series</option></select></label>
+          <label style="display:flex;flex-direction:column;gap:4px;font-size:12px;color:var(--muted)">Language<select name="language"><option>Kannada</option><option>Telugu</option><option>Tamil</option><option>Hindi</option><option>English</option></select></label>
+          <label style="display:flex;flex-direction:column;gap:4px;font-size:12px;color:var(--muted)">Genre<input name="genre" placeholder="Drama, Action…"></label>
+          <label style="display:flex;flex-direction:column;gap:4px;font-size:12px;color:var(--muted)">Year<input name="year" type="number" min="1900" max="2100" placeholder="2025"></label>
+          <label style="display:flex;flex-direction:column;gap:4px;font-size:12px;color:var(--muted)">Poster URL<input name="poster_url" type="url" placeholder="https://…/poster.jpg"></label>
+          <label class="span2" style="display:flex;flex-direction:column;gap:4px;font-size:12px;color:var(--muted)">Video URL (MP4/WebM/M3U8)<input name="video_url" type="url" placeholder="https://…/movie.mp4"></label>
+          <label class="span2" style="display:flex;flex-direction:column;gap:4px;font-size:12px;color:var(--muted)">Or Upload Video File<input name="video" type="file" accept="video/mp4,video/webm,video/ogg,video/quicktime"></label>
+          <label class="span2" style="display:flex;flex-direction:column;gap:4px;font-size:12px;color:var(--muted)">Description<textarea name="description" rows="3" placeholder="Short synopsis…"></textarea></label>
+          <div class="span2" style="display:flex;align-items:center;gap:12px">
+            <button class="primary" type="submit">Publish Title</button>
+            <span id="uploadMsg" class="muted"></span>
+          </div>
+        </div>
+      </form>
+
+      <div id="adminTitles" style="margin-top:20px"></div>
+
+      <form id="adminCodeForm" class="upload-form" style="margin-top:20px">
+        <h3>Change Admin Entry Code</h3>
+        <div class="form-grid">
+          <label style="display:flex;flex-direction:column;gap:4px;font-size:12px;color:var(--muted)">Current Entry Code<input name="current_code" type="password" required autocomplete="off" placeholder="Current entry code"></label>
+          <label style="display:flex;flex-direction:column;gap:4px;font-size:12px;color:var(--muted)">New Entry Code<input name="new_code" type="password" required minlength="4" autocomplete="off" placeholder="New entry code (4+ chars)"></label>
+          <div class="span2" style="display:flex;align-items:center;gap:12px">
+            <button class="primary" type="submit">Update Entry Code</button>
+            <span id="codeMsg" class="muted"></span>
+          </div>
+        </div>
+      </form>
+    </section>
+  </main>
+
+  <div id="previewModal" class="modal" aria-hidden="true">
+    <div class="dialog" style="max-width:720px;width:94%">
+      <button id="closePreview" class="close" aria-label="Close">×</button>
+      <h3 id="previewTitle" style="margin-bottom:12px"></h3>
+      <video id="previewVideo" controls playsinline style="width:100%;max-height:70vh;border-radius:10px;background:#000"></video>
+    </div>
+  </div>
+
+  <div id="toast" class="toast"></div>
+  <script src="/admin.js"></script>
+</body>
+</html>
