@@ -86,6 +86,15 @@
       <div id="seriesRow" class="carousel"><p class="muted">Loading…</p></div>
     </section>
 
+    <!-- Top 10 Rated Movies -->
+    <section id="top-rated" class="shelf">
+      <div class="section-head">
+        <h2>Top 10 Rated Movies</h2>
+        <button class="see-all" onclick="document.querySelector('#type').value='movie';loadTitles();document.querySelector('#catalog').scrollIntoView({behavior:'smooth'})">View all →</button>
+      </div>
+      <div id="topRatedRow" class="carousel"><p class="muted">Loading…</p></div>
+    </section>
+
     <!-- ══ OTT PLATFORMS (AniVortex style) ══ -->
     <section class="ott-section">
       <h2 class="ott-title">Also Available On</h2>

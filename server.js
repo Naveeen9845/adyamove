@@ -53,6 +53,11 @@ app.get(["/admin", "/admin/"], (_req, res) => {
   res.sendFile(path.join(ROOT, "public", "admin.html"));
 });
 
+app.get(["/mylist", "/mylist/", "/mylist.html"], (_req, res) => {
+  res.setHeader("Cache-Control", "no-cache, no-store, must-revalidate");
+  res.sendFile(path.join(ROOT, "public", "mylist.html"));
+});
+
 app.get("*", (_req, res) => {
   res.setHeader("Cache-Control", "no-cache, no-store, must-revalidate");
   res.sendFile(path.join(ROOT, "public", "index.html"));

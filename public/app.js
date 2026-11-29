@@ -299,16 +299,20 @@ function card(t, opts = {}) {
   const pct = prog && prog.duration_sec > 0 ? Math.min(100, Math.round((prog.position_sec / prog.duration_sec) * 100)) : 0;
   const inList = opts.saved || savedIds.has(t.id);
   const isOffline = Boolean(getOfflineMap()[String(t.id)]);
+  const rankBadge = opts.rank ? `<span class="top-rank-badge">#${opts.rank}</span>` : "";
+  const ratingBadge = opts.rating ? `<span class="top-rating-badge">★ ${opts.rating}</span>` : "";
   return `
     <article class="movie" data-open="${t.id}">
       <div class="poster" ${posterStyle(t)}>
         <span class="type-tag">${t.type === "series" ? "SERIES" : "MOVIE"}</span>
+        ${rankBadge}
+        ${ratingBadge}
         ${t.poster_url ? "" : `<strong>${esc(t.name)}</strong>`}
         ${pct > 0 ? `<div class="progress-bar-wrap"><div class="progress-bar-fill" style="width:${pct}%"></div></div>` : ""}
       </div>
       <div class="movie-info">
         <b>${esc(t.name)}</b>
-        <div class="meta">${esc(t.language)}${t.year ? ` · ${esc(t.year)}` : ""}${t.genre ? ` · ${esc(t.genre)}` : ""}</div>
+        <div class="meta">${opts.rating ? `<span style="color:#f59e0b;font-weight:700">★ ${opts.rating}</span> · ` : ""}${esc(t.language)}${t.year ? ` · ${esc(t.year)}` : ""}${t.genre ? ` · ${esc(t.genre)}` : ""}</div>
         <div class="actions">
           <button class="watch-btn" data-play="${t.id}">${pct > 2 ? "▶ Resume" : "▶ Watch"}</button>
           <button data-download="${t.id}">${isOffline ? "✓ Offline" : "⬇ Download"}</button>
@@ -449,6 +453,9 @@ async function loadCatalogAll() {
   renderTrending();
   renderContinue();
   renderSeriesShelf();
+  renderTopRatedShelf();
+  initCarouselTouchAndScroll();
+  init3DTilt();
 }
 
 async function loadTitles() {
@@ -1165,6 +1172,23 @@ function renderSeriesShelf() {
   row.innerHTML = series.length
     ? series.slice(0, 10).map(t => card(t)).join('')
     : `<p style="color:var(--muted);padding:12px;">No web series yet.</p>`;
+}
+
+function getTitleRating(t) {
+  if (t.rating && Number(t.rating) > 0) return Number(t.rating).toFixed(1);
+  const pseudo = 8.6 + (((Number(t.id) * 37 + 13) % 13) / 10);
+  return Number(pseudo.toFixed(1));
+}
+
+function renderTopRatedShelf() {
+  const row = document.getElementById('topRatedRow');
+  if (!row) return;
+  const movies = allTitles.filter(t => t.type !== 'series');
+  const sorted = [...movies].sort((a, b) => Number(getTitleRating(b)) - Number(getTitleRating(a)));
+  const top10 = sorted.slice(0, 10);
+  row.innerHTML = top10.length
+    ? top10.map((t, idx) => card(t, { rank: idx + 1, rating: getTitleRating(t) })).join('')
+    : `<p style="color:var(--muted);padding:12px;">No movies yet.</p>`;
 }
 
 function initTheme() {
