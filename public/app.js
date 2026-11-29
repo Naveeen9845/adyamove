@@ -187,9 +187,57 @@ function renderDedicatedDownloads() {
   }
 }
 
+function renderDedicatedMyList() {
+  const grid = $("#myListGrid");
+  const badge = $("#myListCountBadge");
+  const localIds = new Set(getLocalSaved());
+  const savedTitles = allTitles.filter((t) => localIds.has(t.id));
+  if (badge) badge.textContent = `${savedTitles.length} Title${savedTitles.length === 1 ? "" : "s"}`;
+  if (!grid) return;
+  if (savedTitles.length) {
+    grid.innerHTML = savedTitles.map((t) => card(t, { saved: true })).join("");
+  } else {
+    grid.innerHTML = `
+      <div class="dl-empty-state" style="grid-column: 1 / -1;">
+        <svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"/></svg>
+        <h3>Your Watchlist is Empty</h3>
+        <p>Tap "＋ My List" on any movie or series to keep it here and watch anytime.</p>
+        <button class="primary" id="btnBrowseEmptyMyList">Explore Movies</button>
+      </div>`;
+    const btn = $("#btnBrowseEmptyMyList");
+    if (btn) btn.onclick = () => showMyListPage(false);
+  }
+}
+
+function showMyListPage(show = true) {
+  const myListPage = $("#myListPage");
+  const dlPage = $("#downloadsPage");
+  const setPage = $("#settingsPage");
+  const hero = $(".hero");
+  const mainEl = $("main");
+  if (!myListPage) return;
+  if (show) {
+    if (hero) hero.style.display = "none";
+    if (mainEl) mainEl.style.display = "none";
+    if (dlPage) dlPage.style.display = "none";
+    if (setPage) setPage.style.display = "none";
+    myListPage.style.display = "block";
+    renderDedicatedMyList();
+    document.querySelectorAll("[data-bnav]").forEach((x) => x.classList.toggle("active", x.dataset.bnav === "my-list"));
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  } else {
+    myListPage.style.display = "none";
+    if (hero) hero.style.display = "";
+    if (mainEl) mainEl.style.display = "";
+    document.querySelectorAll("[data-bnav]").forEach((x) => x.classList.toggle("active", x.dataset.bnav === "top"));
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  }
+}
+
 function showDownloadsPage(show = true) {
   const dlPage = $("#downloadsPage");
   const setPage = $("#settingsPage");
+  const myListPage = $("#myListPage");
   const hero = $(".hero");
   const mainEl = $("main");
   if (!dlPage) return;
@@ -197,6 +245,7 @@ function showDownloadsPage(show = true) {
     if (hero) hero.style.display = "none";
     if (mainEl) mainEl.style.display = "none";
     if (setPage) setPage.style.display = "none";
+    if (myListPage) myListPage.style.display = "none";
     dlPage.style.display = "block";
     renderDedicatedDownloads();
     document.querySelectorAll("[data-bnav]").forEach((x) => x.classList.toggle("active", x.dataset.bnav === "downloads"));
@@ -213,6 +262,7 @@ function showDownloadsPage(show = true) {
 function showSettingsPage(show = true) {
   const setPage = $("#settingsPage");
   const dlPage = $("#downloadsPage");
+  const myListPage = $("#myListPage");
   const hero = $(".hero");
   const mainEl = $("main");
   if (!setPage) return;
@@ -220,6 +270,7 @@ function showSettingsPage(show = true) {
     if (hero) hero.style.display = "none";
     if (mainEl) mainEl.style.display = "none";
     if (dlPage) dlPage.style.display = "none";
+    if (myListPage) myListPage.style.display = "none";
     setPage.style.display = "block";
     document.querySelectorAll("[data-bnav]").forEach((x) => x.classList.toggle("active", x.dataset.bnav === "settings"));
     window.scrollTo({ top: 0, behavior: "smooth" });
@@ -848,6 +899,7 @@ async function toggleSaved(id, wasSaved) {
   await loadSaved();
   renderHero();
   renderTrending();
+  renderDedicatedMyList();
   await loadTitles();
   toast(wasSaved ? "Removed from My List" : "Added to My List");
 }
@@ -907,12 +959,20 @@ document.querySelectorAll("[data-bnav]").forEach((el) => {
       history.replaceState(null, "", "#settings");
       showSettingsPage(true);
       return;
+    } else if (el.dataset.bnav === "my-list") {
+      e.preventDefault();
+      history.replaceState(null, "", "#my-list");
+      showMyListPage(true);
+      return;
     } else {
       if ($("#downloadsPage") && $("#downloadsPage").style.display !== "none") {
         showDownloadsPage(false);
       }
       if ($("#settingsPage") && $("#settingsPage").style.display !== "none") {
         showSettingsPage(false);
+      }
+      if ($("#myListPage") && $("#myListPage").style.display !== "none") {
+        showMyListPage(false);
       }
     }
     document.querySelectorAll("[data-bnav]").forEach((x) => x.classList.toggle("active", x === el));
@@ -925,6 +985,29 @@ if (dlBackBtn) {
     e.preventDefault();
     history.replaceState(null, "", "#top");
     showDownloadsPage(false);
+  };
+}
+
+const myListBackBtn = $("#myListBackBtn");
+if (myListBackBtn) {
+  myListBackBtn.onclick = (e) => {
+    e.preventDefault();
+    history.replaceState(null, "", "#top");
+    showMyListPage(false);
+  };
+}
+
+const clearAllMyListBtn = $("#clearAllMyListBtn");
+if (clearAllMyListBtn) {
+  clearAllMyListBtn.onclick = () => {
+    if (!confirm("Are you sure you want to clear your entire watchlist?")) return;
+    setLocalSaved([]);
+    savedIds.clear();
+    renderDedicatedMyList();
+    loadSaved();
+    loadTitles();
+    renderHero();
+    toast("Watchlist cleared");
   };
 }
 
@@ -985,14 +1068,17 @@ window.addEventListener("hashchange", () => {
     showDownloadsPage(true);
   } else if (window.location.hash === "#settings") {
     showSettingsPage(true);
-  } else if (window.location.hash === "#settings") {
-    showSettingsPage(true);
+  } else if (window.location.hash === "#my-list") {
+    showMyListPage(true);
   } else {
     if ($("#downloadsPage") && $("#downloadsPage").style.display !== "none") {
       showDownloadsPage(false);
     }
     if ($("#settingsPage") && $("#settingsPage").style.display !== "none") {
       showSettingsPage(false);
+    }
+    if ($("#myListPage") && $("#myListPage").style.display !== "none") {
+      showMyListPage(false);
     }
   }
 });
@@ -1087,6 +1173,145 @@ function initTheme() {
   localStorage.removeItem('adyamove_theme');
 }
 
+// ---- 3D Interactive Card Tilt with Specular Lighting ----
+function init3DTilt() {
+  const cardSelector = ".movie, .settings-card, .dl-hero-card";
+
+  function handleTilt(card, clientX, clientY) {
+    const rect = card.getBoundingClientRect();
+    const x = clientX - rect.left;
+    const y = clientY - rect.top;
+
+    if (x < 0 || x > rect.width || y < 0 || y > rect.height) {
+      resetTilt(card);
+      return;
+    }
+
+    const rx = -((y - rect.height / 2) / (rect.height / 2)) * 14;
+    const ry = ((x - rect.width / 2) / (rect.width / 2)) * 14;
+
+    card.classList.add("is-tilting");
+    card.style.transform = `perspective(1000px) rotateX(${rx.toFixed(2)}deg) rotateY(${ry.toFixed(2)}deg) scale3d(1.04, 1.04, 1.04)`;
+    card.style.setProperty("--sheen-x", `${((x / rect.width) * 100).toFixed(1)}%`);
+    card.style.setProperty("--sheen-y", `${((y / rect.height) * 100).toFixed(1)}%`);
+  }
+
+  function resetTilt(card) {
+    card.classList.remove("is-tilting");
+    card.style.transform = "";
+  }
+
+  document.addEventListener("mousemove", (e) => {
+    const card = e.target.closest(cardSelector);
+    if (card) {
+      handleTilt(card, e.clientX, e.clientY);
+    }
+  });
+
+  document.addEventListener("mouseout", (e) => {
+    const card = e.target.closest(cardSelector);
+    if (card && (!e.relatedTarget || !card.contains(e.relatedTarget))) {
+      resetTilt(card);
+    }
+  });
+
+  document.addEventListener("touchmove", (e) => {
+    if (e.touches && e.touches[0]) {
+      const card = e.target.closest(cardSelector);
+      if (card) {
+        handleTilt(card, e.touches[0].clientX, e.touches[0].clientY);
+      }
+    }
+  }, { passive: true });
+
+  document.addEventListener("touchend", (e) => {
+    const card = e.target.closest(cardSelector);
+    if (card) resetTilt(card);
+  }, { passive: true });
+}
+
+// ---- Touch & Mouse Drag Momentum Scrolling for Carousels ----
+function initCarouselTouchAndScroll() {
+  document.querySelectorAll(".carousel").forEach((carousel) => {
+    if (carousel.dataset.dragBound) return;
+    carousel.dataset.dragBound = "1";
+
+    let isDown = false;
+    let startX = 0;
+    let scrollStart = 0;
+    let velocity = 0;
+    let lastX = 0;
+    let lastTime = 0;
+    let momentumRAF = null;
+
+    carousel.addEventListener("mousedown", (e) => {
+      if (e.target.closest("button")) return;
+      isDown = true;
+      carousel.classList.add("dragging");
+      startX = e.pageX - carousel.offsetLeft;
+      scrollStart = carousel.scrollLeft;
+      lastX = e.pageX;
+      lastTime = performance.now();
+      velocity = 0;
+      cancelAnimationFrame(momentumRAF);
+    });
+
+    window.addEventListener("mouseup", () => {
+      if (!isDown) return;
+      isDown = false;
+      carousel.classList.remove("dragging");
+
+      if (Math.abs(velocity) > 0.5) {
+        const step = () => {
+          carousel.scrollLeft += velocity;
+          velocity *= 0.92;
+          if (Math.abs(velocity) > 0.2) {
+            momentumRAF = requestAnimationFrame(step);
+          }
+        };
+        momentumRAF = requestAnimationFrame(step);
+      }
+    });
+
+    carousel.addEventListener("mousemove", (e) => {
+      if (!isDown) return;
+      e.preventDefault();
+      const now = performance.now();
+      const x = e.pageX - carousel.offsetLeft;
+      const walk = (x - startX) * 1.5;
+      carousel.scrollLeft = scrollStart - walk;
+
+      const dt = now - lastTime;
+      if (dt > 0) {
+        velocity = -((e.pageX - lastX) / dt) * 16;
+      }
+      lastX = e.pageX;
+      lastTime = now;
+    });
+  });
+}
+
+// ---- 3D Scroll-Triggered Reveal Animation ----
+function initScrollReveal() {
+  if (!("IntersectionObserver" in window)) return;
+  const observer = new IntersectionObserver(
+    (entries) => {
+      entries.forEach((entry) => {
+        if (entry.isIntersecting) {
+          entry.target.classList.add("revealed");
+          observer.unobserve(entry.target);
+        }
+      });
+    },
+    { threshold: 0.08, rootMargin: "0px 0px -30px 0px" }
+  );
+
+  document.querySelectorAll(".shelf, .ott-section, #catalog, .settings-card, .dl-hero-card").forEach((el) => {
+    el.classList.add("reveal-on-scroll");
+    observer.observe(el);
+  });
+}
+
 async function init() {
   initTheme();
   renderOfflineDownloads();
@@ -1094,11 +1319,17 @@ async function init() {
     showDownloadsPage(true);
   } else if (window.location.hash === "#settings") {
     showSettingsPage(true);
+  } else if (window.location.hash === "#my-list") {
+    showMyListPage(true);
   }
   setupPlayerControls();
   await loadCatalogAll();
   await loadSaved();
   await loadProgress();
   await loadTitles();
+  renderDedicatedMyList();
+  init3DTilt();
+  initCarouselTouchAndScroll();
+  initScrollReveal();
 }
 init().catch((e) => toast(e.message));

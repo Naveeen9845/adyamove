@@ -1179,19 +1179,130 @@ footer {
   100% { opacity: 1; transform: scale(1); }
 }
 
+/* ---- 3D Slide & Touch Animations ---- */
 .hero {
   touch-action: pan-y;
   user-select: none;
+  perspective: 1200px;
 }
 
-.hero-bg.slide-in,
+@keyframes heroBg3DNext {
+  0% { opacity: 0.2; transform: scale(1.12) translateX(40px); filter: blur(6px); }
+  100% { opacity: 1; transform: scale(1) translateX(0); filter: blur(0); }
+}
+
+@keyframes heroBg3DPrev {
+  0% { opacity: 0.2; transform: scale(1.12) translateX(-40px); filter: blur(6px); }
+  100% { opacity: 1; transform: scale(1) translateX(0); filter: blur(0); }
+}
+
+@keyframes hero3DNext {
+  0% {
+    opacity: 0;
+    transform: perspective(1000px) rotateY(18deg) translateX(70px) scale(0.92);
+    filter: blur(6px);
+  }
+  100% {
+    opacity: 1;
+    transform: perspective(1000px) rotateY(0deg) translateX(0) scale(1);
+    filter: blur(0);
+  }
+}
+
+@keyframes hero3DPrev {
+  0% {
+    opacity: 0;
+    transform: perspective(1000px) rotateY(-18deg) translateX(-70px) scale(0.92);
+    filter: blur(6px);
+  }
+  100% {
+    opacity: 1;
+    transform: perspective(1000px) rotateY(0deg) translateX(0) scale(1);
+    filter: blur(0);
+  }
+}
+
+.hero-bg.slide-in {
+  animation: heroBg3DNext 0.55s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
 .hero-bg.slide-in-left {
-  animation: adyaHeroBlink 0.45s cubic-bezier(0.16, 1, 0.3, 1) both;
+  animation: heroBg3DPrev 0.55s cubic-bezier(0.16, 1, 0.3, 1) both;
 }
 
-.hero-copy.slide-in,
+.hero-copy.slide-in {
+  animation: hero3DNext 0.52s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
 .hero-copy.slide-in-left {
-  animation: adyaHeroBlink 0.38s ease-out both;
+  animation: hero3DPrev 0.52s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+/* 3D Interactive Card Tilt with Specular Lighting */
+.movie {
+  transform-style: preserve-3d;
+  perspective: 1000px;
+  will-change: transform;
+  position: relative;
+  touch-action: pan-y;
+}
+
+.movie::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: radial-gradient(circle at var(--sheen-x, 50%) var(--sheen-y, 50%), rgba(255, 255, 255, 0.22) 0%, transparent 60%);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.3s ease;
+  z-index: 5;
+}
+
+.movie.is-tilting::before {
+  opacity: 1;
+}
+
+.movie .poster {
+  transform-style: preserve-3d;
+}
+
+.movie .type-tag {
+  transform: translateZ(24px);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.45);
+}
+
+.movie .movie-info {
+  transform: translateZ(16px);
+}
+
+/* Touch & Drag Momentum Scroll */
+.carousel {
+  cursor: grab;
+  scroll-behavior: smooth;
+  scroll-snap-type: x proximity;
+  -webkit-overflow-scrolling: touch;
+}
+
+.carousel.dragging {
+  cursor: grabbing;
+  scroll-behavior: auto;
+  scroll-snap-type: none;
+  user-select: none;
+}
+
+/* 3D Scroll Reveal */
+.reveal-on-scroll {
+  opacity: 0;
+  transform: perspective(800px) rotateX(10deg) translateY(28px);
+  transition: opacity 0.65s cubic-bezier(0.16, 1, 0.3, 1),
+              transform 0.65s cubic-bezier(0.16, 1, 0.3, 1);
+  will-change: opacity, transform;
+}
+
+.reveal-on-scroll.revealed {
+  opacity: 1;
+  transform: perspective(800px) rotateX(0deg) translateY(0);
 }
 
 .hero-dot {
