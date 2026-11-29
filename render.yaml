@@ -11,9 +11,5 @@ services:
         value: "22"
       - key: JWT_SECRET
         generateValue: true
-      - key: ADMIN_NAME
-        value: ADYAMOVE Admin
-      - key: ADMIN_EMAIL
-        sync: false
-      - key: ADMIN_PASSWORD
+      - key: ADMIN_CODE
         sync: false

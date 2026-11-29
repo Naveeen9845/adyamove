@@ -26,7 +26,7 @@
       </button>
       <input id="topSearch" class="top-search" type="search" placeholder="Search…" style="display:none">
       <span id="who" class="who"></span>
-      <button id="authBtn" class="outline" style="font-size:12px;padding:6px 14px">Admin Login</button>
+      <button id="authBtn" class="outline" style="font-size:12px;padding:6px 14px">Admin</button>
     </div>
   </header>
 
@@ -165,7 +165,7 @@
       <div class="section-head">
         <h2>My Watchlist</h2>
       </div>
-      <div id="saved" class="grid"><p class="muted">Sign in to see your watchlist.</p></div>
+      <div id="saved" class="grid"><p class="muted">Your watchlist is empty.</p></div>
     </section>
 
     <!-- Downloads -->
@@ -204,16 +204,14 @@
           </div>
         </form>
         <div id="adminTitles" style="margin-top:16px"></div>
-        <form id="adminCredsForm" class="upload-form" style="margin-top:20px">
-          <h3>Admin Login Credentials</h3>
+        <form id="adminCodeForm" class="upload-form" style="margin-top:20px">
+          <h3>Admin Entry Code</h3>
           <div class="form-grid">
-            <label style="display:flex;flex-direction:column;gap:4px;font-size:12px;color:var(--muted)">Admin Username<input id="adminCredUsername" name="username" required minlength="2" maxlength="80" placeholder="Admin username"></label>
-            <label style="display:flex;flex-direction:column;gap:4px;font-size:12px;color:var(--muted)">Admin Email<input id="adminCredEmail" name="email" type="email" required placeholder="admin@example.com"></label>
-            <label style="display:flex;flex-direction:column;gap:4px;font-size:12px;color:var(--muted)">Current Password<input name="current_password" type="password" required placeholder="Current password"></label>
-            <label style="display:flex;flex-direction:column;gap:4px;font-size:12px;color:var(--muted)">New Password (optional)<input name="new_password" type="password" minlength="6" placeholder="New password (6+ chars)"></label>
+            <label style="display:flex;flex-direction:column;gap:4px;font-size:12px;color:var(--muted)">Current Entry Code<input name="current_code" type="password" required autocomplete="off" placeholder="Current entry code"></label>
+            <label style="display:flex;flex-direction:column;gap:4px;font-size:12px;color:var(--muted)">New Entry Code<input name="new_code" type="password" required minlength="4" autocomplete="off" placeholder="New entry code (4+ chars)"></label>
             <div class="span2" style="display:flex;align-items:center;gap:12px">
-              <button class="primary" type="submit">Update Credentials</button>
-              <span id="credsMsg" class="muted"></span>
+              <button class="primary" type="submit">Update Entry Code</button>
+              <span id="codeMsg" class="muted"></span>
             </div>
           </div>
         </form>

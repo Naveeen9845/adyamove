@@ -58,17 +58,13 @@ function setLocalProgress(id, position_sec, duration_sec) {
 
 function updateAccount() {
   const isAdmin = me?.role === "admin";
-  if ($("#who")) $("#who").textContent = isAdmin ? `Admin: ${me.name}` : "";
-  if ($("#authBtn")) $("#authBtn").textContent = isAdmin ? "Sign out" : "Admin Login";
+  if ($("#who")) $("#who").textContent = isAdmin ? "Admin" : "";
+  if ($("#authBtn")) $("#authBtn").textContent = isAdmin ? "Sign out" : "Admin";
   if ($("#bnavAuthLabel")) $("#bnavAuthLabel").textContent = isAdmin ? "Sign out" : "Admin";
   if ($("#adminNav")) $("#adminNav").hidden = !isAdmin;
   if ($("#bnavAdmin")) $("#bnavAdmin").hidden = !isAdmin;
   if ($("#admin")) $("#admin").hidden = !isAdmin;
   if ($("#themeDots")) $("#themeDots").hidden = !isAdmin;
-  if (isAdmin) {
-    if ($("#adminCredUsername")) $("#adminCredUsername").value = me.name || "";
-    if ($("#adminCredEmail")) $("#adminCredEmail").value = me.email || "";
-  }
 }
 
 function posterStyle(t) {
@@ -379,21 +375,29 @@ function showDetails(id) {
 
 function showAuth() {
   $("#modalBody").innerHTML = `
-    <h3>Admin Login</h3>
-    <p class="muted" style="margin-top:0">Sign in with your admin username and password.</p>
+    <h3>Admin Access</h3>
+    <p class="muted" style="margin-top:0">Enter the admin entry code.</p>
     <form id="authForm">
-      <input name="username" type="text" placeholder="Admin username or email" required autocomplete="username">
-      <input name="password" type="password" placeholder="Password" required autocomplete="current-password">
-      <button class="primary" type="submit">Login</button>
+      <div style="display:flex;gap:8px;align-items:center">
+        <input id="entryCodeInput" name="code" type="password" placeholder="Enter entry code" required autocomplete="off" style="flex:1">
+        <button id="toggleCodeBtn" class="outline" type="button" style="white-space:nowrap">Show</button>
+      </div>
+      <button class="primary" type="submit">Enter Admin</button>
       <p class="muted" id="authError"></p>
     </form>`;
+  $("#toggleCodeBtn").onclick = () => {
+    const inp = $("#entryCodeInput");
+    const show = inp.type === "password";
+    inp.type = show ? "text" : "password";
+    $("#toggleCodeBtn").textContent = show ? "Hide" : "Show";
+  };
   $("#authForm").onsubmit = async (e) => {
     e.preventDefault();
     const f = new FormData(e.target);
     try {
       const d = await api("/api/auth/login", {
         method: "POST",
-        body: JSON.stringify({ username: f.get("username"), password: f.get("password") }),
+        body: JSON.stringify({ code: f.get("code") }),
       });
       token = d.token;
       me = d.user;
@@ -403,12 +407,13 @@ function showAuth() {
       updateAccount();
       await Promise.all([loadCatalogAll(), loadSaved(), loadProgress(), loadTitles()]);
       if (me?.role === "admin") loadAdmin();
-      toast("Admin signed in");
+      toast("Admin unlocked");
     } catch (err) {
       $("#authError").textContent = err.message;
     }
   };
   openModal();
+  setTimeout(() => $("#entryCodeInput")?.focus(), 50);
 }
 
 function openModal() {
@@ -765,31 +770,23 @@ $("#uploadForm").onsubmit = async (e) => {
   }
 };
 
-if ($("#adminCredsForm")) {
-  $("#adminCredsForm").onsubmit = async (e) => {
+if ($("#adminCodeForm")) {
+  $("#adminCodeForm").onsubmit = async (e) => {
     e.preventDefault();
-    const msg = $("#credsMsg");
+    const msg = $("#codeMsg");
     msg.textContent = "Saving…";
     const f = new FormData(e.target);
     try {
-      const d = await api("/api/admin/credentials", {
+      await api("/api/admin/code", {
         method: "PUT",
         body: JSON.stringify({
-          username: f.get("username"),
-          email: f.get("email"),
-          current_password: f.get("current_password"),
-          new_password: f.get("new_password"),
+          current_code: f.get("current_code"),
+          new_code: f.get("new_code"),
         }),
       });
-      token = d.token;
-      me = d.user;
-      localStorage.setItem("adyamove_token", token);
-      localStorage.setItem("adyamove_user", JSON.stringify(me));
-      e.target.querySelector('[name="current_password"]').value = "";
-      e.target.querySelector('[name="new_password"]').value = "";
-      updateAccount();
-      msg.textContent = "Admin credentials updated.";
-      toast("Admin credentials updated");
+      e.target.reset();
+      msg.textContent = "Entry code updated.";
+      toast("Entry code updated");
     } catch (err) {
       msg.textContent = err.message;
     }

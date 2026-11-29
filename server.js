@@ -79,17 +79,24 @@ CREATE TABLE IF NOT EXISTS progress (
  updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
  PRIMARY KEY(user_id,title_id)
 );
+CREATE TABLE IF NOT EXISTS settings (
+ key TEXT PRIMARY KEY,
+ value TEXT NOT NULL,
+ updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
 `);
 db.exec("PRAGMA foreign_keys = ON");
 
-const adminCount = db.prepare("SELECT COUNT(*) AS n FROM users WHERE role='admin'").get().n;
-const seedAdminName = (process.env.ADMIN_USERNAME || process.env.ADMIN_NAME || "Admin").trim();
-const seedAdminEmail = (process.env.ADMIN_EMAIL || `${seedAdminName.toLowerCase().replace(/[^a-z0-9._-]+/g, "") || "admin"}@adyamove.local`).trim().toLowerCase();
-if (!adminCount && seedAdminEmail && process.env.ADMIN_PASSWORD) {
-  const hash = bcrypt.hashSync(process.env.ADMIN_PASSWORD, 12);
-  db.prepare("INSERT INTO users(name,email,password_hash,role) VALUES(?,?,?,'admin')")
-    .run(seedAdminName, seedAdminEmail, hash);
-  console.log("Initial admin account created from .env");
+const rawAdminCode = (process.env.ADMIN_CODE || process.env.ADMIN_ENTRY_CODE || process.env.ADMIN_PASSWORD || "").trim();
+const existingCode = db.prepare("SELECT value FROM settings WHERE key='admin_code_hash'").get();
+if (!existingCode && rawAdminCode) {
+  const hash = bcrypt.hashSync(rawAdminCode, 12);
+  db.prepare("INSERT INTO settings(key,value) VALUES('admin_code_hash',?)").run(hash);
+  console.log("Initial admin entry code configured from environment");
+}
+const adminUserExists = db.prepare("SELECT id FROM users WHERE role='admin' LIMIT 1").get();
+if (!adminUserExists) {
+  db.prepare("INSERT OR IGNORE INTO users(id,name,email,password_hash,role) VALUES(1,'Admin','admin@adyamove.local','entry-code-only','admin')").run();
 }
 
 app.use(helmet({
@@ -166,26 +173,27 @@ function titleRow(row) {
 app.get("/api/health", (_req, res) => res.json({ ok: true, app: "ADYAMOVE" }));
 
 app.post("/api/auth/register", (_req, res) => {
-  res.status(403).json({ error: "Public registration is disabled. Admin login only." });
+  res.status(403).json({ error: "Public registration is disabled. Admin entry code only." });
 });
 app.post("/api/auth/login", async (req, res) => {
-  const { username, email, password } = req.body || {};
-  const identifier = String(username || email || "").trim().toLowerCase();
-  if (!identifier || !password) {
-    return res.status(400).json({ error: "Username and password are required." });
+  const code = String(req.body?.code ?? req.body?.entry_code ?? req.body?.password ?? "").trim();
+  if (!code) {
+    return res.status(400).json({ error: "Entry code is required." });
   }
-  const user = db
-    .prepare("SELECT * FROM users WHERE (LOWER(email)=? OR LOWER(name)=?) AND role='admin'")
-    .get(identifier, identifier);
-  if (!user || !(await bcrypt.compare(String(password), user.password_hash))) {
-    return res.status(401).json({ error: "Incorrect username or password." });
+  const row = db.prepare("SELECT value FROM settings WHERE key='admin_code_hash'").get();
+  if (!row?.value) {
+    return res.status(503).json({ error: "Admin entry code is not configured on the server." });
   }
-  res.json({ token: signToken(user), user: safeUser(user) });
+  if (!(await bcrypt.compare(code, row.value))) {
+    return res.status(401).json({ error: "Incorrect entry code." });
+  }
+  const adminUser = db.prepare("SELECT id,name,email,role FROM users WHERE role='admin' ORDER BY id ASC LIMIT 1").get()
+    || { id: 1, name: "Admin", email: "admin@adyamove.local", role: "admin" };
+  res.json({ token: signToken(adminUser), user: { id: adminUser.id, name: "Admin", role: "admin" } });
 });
 app.get("/api/auth/me", auth, (req, res) => {
-  const user = db.prepare("SELECT id,name,email,role FROM users WHERE id=?").get(req.user.id);
-  if (!user) return res.status(401).json({ error: "Account not found." });
-  res.json({ user });
+  if (req.user?.role !== "admin") return res.status(403).json({ error: "Admin access required." });
+  res.json({ user: { id: req.user.id || 1, name: "Admin", role: "admin" } });
 });
 
 app.get("/api/titles", (req, res) => {
@@ -276,35 +284,23 @@ app.delete("/api/progress/:id", auth, (req, res) => {
   res.json({ ok: true });
 });
 
-app.put("/api/admin/credentials", auth, admin, async (req, res) => {
-  const { username, email, current_password, new_password } = req.body || {};
-  const user = db.prepare("SELECT * FROM users WHERE id=?").get(req.user.id);
-  if (!user) return res.status(404).json({ error: "Admin account not found." });
-  if (!current_password || !(await bcrypt.compare(String(current_password), user.password_hash))) {
-    return res.status(401).json({ error: "Current password is incorrect." });
+app.put("/api/admin/code", auth, admin, async (req, res) => {
+  const currentCode = String(req.body?.current_code || "").trim();
+  const newCode = String(req.body?.new_code || "").trim();
+  if (!currentCode || !newCode) {
+    return res.status(400).json({ error: "Current and new entry code are required." });
   }
-  const nextName = username !== undefined ? String(username).trim() : user.name;
-  if (nextName.length < 2) return res.status(400).json({ error: "Username must be at least 2 characters." });
-  const nextEmail = email !== undefined && String(email).trim() !== ""
-    ? String(email).trim().toLowerCase()
-    : user.email;
-  if (!/^\S+@\S+\.\S+$/.test(nextEmail)) return res.status(400).json({ error: "Enter a valid email address." });
-  let nextHash = user.password_hash;
-  if (new_password !== undefined && String(new_password) !== "") {
-    if (typeof new_password !== "string" || new_password.length < 6) {
-      return res.status(400).json({ error: "New password must be at least 6 characters." });
-    }
-    nextHash = await bcrypt.hash(new_password, 12);
+  if (newCode.length < 4) {
+    return res.status(400).json({ error: "New entry code must be at least 4 characters." });
   }
-  try {
-    db.prepare("UPDATE users SET name=?, email=?, password_hash=? WHERE id=?")
-      .run(nextName.slice(0, 80), nextEmail, nextHash, user.id);
-    const updated = db.prepare("SELECT id,name,email,role FROM users WHERE id=?").get(user.id);
-    res.json({ ok: true, token: signToken(updated), user: safeUser(updated) });
-  } catch (e) {
-    if (String(e).includes("UNIQUE")) return res.status(409).json({ error: "That email is already in use." });
-    res.status(500).json({ error: "Could not update admin credentials." });
+  const row = db.prepare("SELECT value FROM settings WHERE key='admin_code_hash'").get();
+  if (!row?.value || !(await bcrypt.compare(currentCode, row.value))) {
+    return res.status(401).json({ error: "Current entry code is incorrect." });
   }
+  const nextHash = await bcrypt.hash(newCode, 12);
+  db.prepare(`INSERT INTO settings(key,value,updated_at) VALUES('admin_code_hash',?,CURRENT_TIMESTAMP)
+    ON CONFLICT(key) DO UPDATE SET value=excluded.value, updated_at=CURRENT_TIMESTAMP`).run(nextHash);
+  res.json({ ok: true });
 });
 
 app.get("/api/admin/titles", auth, admin, (_req, res) => {
