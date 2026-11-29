@@ -92,6 +92,45 @@ if (!adminUserExists) {
   db.prepare("INSERT OR IGNORE INTO users(id,name,email,password_hash,role) VALUES(1,'Admin','admin@adyamove.local','entry-code-only','admin')").run();
 }
 
+// Seed default movies if not present
+const sintelExists = db.prepare("SELECT id FROM titles WHERE name LIKE ? LIMIT 1").get("%Sintel%");
+if (!sintelExists) {
+  db.prepare(`
+    INSERT INTO titles (name, type, language, genre, year, description, poster_url, video_url, source_type, published)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 1)
+  `).run(
+    "Sintel (Open Movie)",
+    "movie",
+    "English",
+    "Drama, Action, Fantasy",
+    2010,
+    "Blender Foundation open-source animated short film (CC BY 3.0) about Sintel searching for her lost baby dragon.",
+    "/posters/sintel.jpg",
+    "https://archive.org/download/Sintel/sintel-2048-surround_512kb.mp4",
+    "external"
+  );
+} else {
+  db.prepare("UPDATE titles SET poster_url=? WHERE id=? AND (poster_url LIKE '%archive.org%' OR poster_url='')").run("/posters/sintel.jpg", sintelExists.id);
+}
+
+const bbbExists = db.prepare("SELECT id FROM titles WHERE name LIKE ? LIMIT 1").get("%Big Buck Bunny%");
+if (!bbbExists) {
+  db.prepare(`
+    INSERT INTO titles (name, type, language, genre, year, description, poster_url, video_url, source_type, published)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 1)
+  `).run(
+    "Big Buck Bunny",
+    "movie",
+    "English",
+    "Animation, Comedy",
+    2008,
+    "Blender Foundation open-source comedy animated film (CC BY 3.0) about a giant rabbit standing up to bullying forest animals.",
+    "/posters/big-buck-bunny.png",
+    "https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/BigBuckBunny.mp4",
+    "external"
+  );
+}
+
 function titleRow(row) {
   if (!row) return row;
   return { ...row, video_url: row.video_file ? `/api/videos/${row.id}/stream` : row.video_url };
