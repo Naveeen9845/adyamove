@@ -203,16 +203,19 @@
     </div>
   </div>
 
-  <!-- Theater Player -->
+  <!-- Theater Player (VLC Style) -->
   <div id="player" class="player" aria-hidden="true">
     <div class="player-top">
       <button id="closePlayer" class="player-back">← Back</button>
+      <span class="vlc-badge">🔶 VLC Web</span>
       <div class="player-title-wrap">
         <h3 id="playingTitle"></h3>
         <small id="playingMeta"></small>
       </div>
-      <label id="subLabel" class="ctrl-btn" title="Load subtitle (.vtt)" style="cursor:pointer;margin-left:auto">
+      <button id="btnOpenVlcApp" class="ctrl-btn vlc-app-btn" title="Open in VLC App">▶ VLC</button>
+      <label id="subLabel" class="ctrl-btn" title="Load subtitle (.vtt)" style="cursor:pointer;">
         <input id="subInput" type="file" accept=".vtt,.srt" hidden>
+        Sub
       </label>
       <button id="btnCCToggle" class="ctrl-btn" title="Toggle subtitles">CC</button>
     </div>
@@ -220,6 +223,7 @@
       <video id="video" playsinline preload="metadata">
         <track id="subTrack" kind="subtitles" srclang="en" label="Subtitles" default>
       </video>
+      <div id="vlcOsd" class="vlc-osd"><span class="vlc-osd-icon">🔶</span><span id="vlcOsdText">VLC</span></div>
       <div id="playerSpinner" class="player-spinner" hidden>Buffering…</div>
     </div>
     <div class="player-controls">
@@ -231,12 +235,20 @@
       <div class="ctrl-row">
         <div class="ctrl-left">
           <button id="btnPlayPause" class="ctrl-btn primary-ctrl">▶</button>
-          <button id="btnBack10"   class="ctrl-btn">↺ 10s</button>
-          <button id="btnFwd10"    class="ctrl-btn">10s ↻</button>
-          <button id="btnMute"     class="ctrl-btn">🔊</button>
-          <input id="volRange" type="range" min="0" max="1" step="0.05" value="1" class="vol-range" aria-label="Volume">
+          <button id="btnBack10"   class="ctrl-btn" title="Rewind 10s">↺ 10s</button>
+          <button id="btnFwd10"    class="ctrl-btn" title="Forward 10s">10s ↻</button>
+          <button id="btnMute"     class="ctrl-btn" title="Mute/Unmute">🔊</button>
+          <input id="volRange" type="range" min="0" max="2" step="0.05" value="1" class="vol-range" aria-label="Volume (up to 200%)" title="VLC 200% Volume Booster">
+          <span id="volPercent" class="vlc-vol-badge" title="VLC Audio Boost">100%</span>
         </div>
         <div class="ctrl-right">
+          <select id="aspectSelect" class="speed-select" aria-label="Aspect Ratio" title="VLC Aspect Ratio">
+            <option value="contain">Fit</option>
+            <option value="cover">Fill</option>
+            <option value="16:9">16:9</option>
+            <option value="4:3">4:3</option>
+            <option value="stretch">Stretch</option>
+          </select>
           <select id="qualitySelect" class="speed-select" aria-label="Quality">
             <option value="">Auto</option>
             <option value="1080">1080p</option>
@@ -245,12 +257,14 @@
             <option value="360">360p</option>
             <option value="180">180p</option>
           </select>
-          <select id="speedSelect" class="speed-select" aria-label="Speed">
+          <select id="speedSelect" class="speed-select" aria-label="Speed" title="VLC Playback Speed">
+            <option value="0.25">0.25×</option>
             <option value="0.5">0.5×</option>
             <option value="0.75">0.75×</option>
             <option value="1" selected>1×</option>
             <option value="1.25">1.25×</option>
             <option value="1.5">1.5×</option>
+            <option value="1.75">1.75×</option>
             <option value="2">2×</option>
           </select>
           <button id="btnPip"        class="ctrl-btn" title="Picture in Picture">⧉</button>

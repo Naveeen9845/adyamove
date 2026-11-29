@@ -408,6 +408,64 @@ function closePlayer() {
   loadTitles();
 }
 
+let audioCtx = null;
+let gainNode = null;
+let audioSourceNode = null;
+let audioBoostReady = false;
+
+function initAudioBooster(video) {
+  if (audioBoostReady) return;
+  try {
+    const AudioContext = window.AudioContext || window.webkitAudioContext;
+    if (!AudioContext) return;
+    if (!audioCtx) audioCtx = new AudioContext();
+    if (!audioSourceNode) {
+      audioSourceNode = audioCtx.createMediaElementSource(video);
+      gainNode = audioCtx.createGain();
+      audioSourceNode.connect(gainNode);
+      gainNode.connect(audioCtx.destination);
+    }
+    audioBoostReady = true;
+  } catch (err) {
+    console.warn("Audio booster init note:", err);
+  }
+}
+
+function showVlcOsd(text) {
+  const osd = document.getElementById("vlcOsd");
+  const osdText = document.getElementById("vlcOsdText");
+  if (!osd || !osdText) return;
+  osdText.textContent = text;
+  osd.classList.add("show");
+  clearTimeout(osd._timer);
+  osd._timer = setTimeout(() => osd.classList.remove("show"), 1400);
+}
+
+function setPlayerVolume(val) {
+  val = Math.max(0, Math.min(2, Math.round(val * 100) / 100));
+  const v = $("#video");
+  const volRange = document.getElementById("volRange");
+  const volPercent = document.getElementById("volPercent");
+  const btnMute = document.getElementById("btnMute");
+
+  if (val > 1) {
+    initAudioBooster(v);
+    if (audioCtx && audioCtx.state === "suspended") audioCtx.resume();
+    if (gainNode) gainNode.gain.value = val;
+    v.volume = 1;
+  } else {
+    if (gainNode) gainNode.gain.value = val;
+    v.volume = val;
+  }
+  v.muted = val === 0;
+
+  if (volRange) volRange.value = val;
+  const pct = Math.round(val * 100);
+  if (volPercent) volPercent.textContent = `${pct}%`;
+  if (btnMute) btnMute.textContent = val === 0 ? "🔇" : (val > 1 ? "🔊+" : "🔊");
+  showVlcOsd(`Volume: ${pct}%${val > 1 ? " (VLC Boost)" : ""}`);
+}
+
 function setupPlayerControls() {
   const v = $("#video");
   const seekBar = $("#seekBar");
@@ -417,20 +475,40 @@ function setupPlayerControls() {
     playBtn.textContent = v.paused ? "▶" : "⏸";
   };
 
-  playBtn.onclick = () => (v.paused ? v.play().catch(() => {}) : v.pause());
-  v.onclick = () => (v.paused ? v.play().catch(() => {}) : v.pause());
+  playBtn.onclick = () => {
+    if (v.paused) {
+      v.play().catch(() => {});
+      showVlcOsd("▶ Play");
+    } else {
+      v.pause();
+      showVlcOsd("⏸ Pause");
+    }
+  };
+  v.onclick = () => {
+    if (v.paused) {
+      v.play().catch(() => {});
+      showVlcOsd("▶ Play");
+    } else {
+      v.pause();
+      showVlcOsd("⏸ Pause");
+    }
+  };
   $("#btnBack10").onclick = () => {
     v.currentTime = Math.max(0, v.currentTime - 10);
+    showVlcOsd("↺ -10s");
   };
   $("#btnFwd10").onclick = () => {
     v.currentTime = Math.min(v.duration || v.currentTime + 10, v.currentTime + 10);
+    showVlcOsd("+10s ↻");
   };
   $("#btnMute").onclick = () => {
     v.muted = !v.muted;
     $("#btnMute").textContent = v.muted ? "🔇" : "🔊";
+    showVlcOsd(v.muted ? "Muted 🔇" : "Unmuted 🔊");
   };
   $("#speedSelect").onchange = (e) => {
     v.playbackRate = Number(e.target.value || 1);
+    showVlcOsd(`Speed: ${v.playbackRate}×`);
   };
   $("#btnPip").hidden = !document.pictureInPictureEnabled;
   $("#btnPip").onclick = () => {
@@ -466,16 +544,133 @@ function setupPlayerControls() {
     if (v.duration > 0) v.currentTime = (Number(seekBar.value) / 100) * v.duration;
   };
 
-  // Volume slider
-  const volRange = document.getElementById('volRange');
+  // VLC Volume slider with 200% boost
+  const volRange = document.getElementById("volRange");
   if (volRange) {
     volRange.oninput = (e) => {
-      v.volume = Number(e.target.value);
-      v.muted = v.volume === 0;
-      const btnMute = document.getElementById('btnMute');
-      if (btnMute) btnMute.textContent = v.volume === 0 ? '🔇' : '🔊';
+      setPlayerVolume(Number(e.target.value));
     };
   }
+
+  // VLC Aspect Ratio switcher
+  const aspectSelect = document.getElementById("aspectSelect");
+  if (aspectSelect) {
+    aspectSelect.onchange = (e) => {
+      const mode = e.target.value;
+      if (mode === "contain") {
+        v.style.objectFit = "contain";
+        v.style.aspectRatio = "";
+      } else if (mode === "cover") {
+        v.style.objectFit = "cover";
+        v.style.aspectRatio = "";
+      } else if (mode === "16:9") {
+        v.style.objectFit = "fill";
+        v.style.aspectRatio = "16 / 9";
+      } else if (mode === "4:3") {
+        v.style.objectFit = "fill";
+        v.style.aspectRatio = "4 / 3";
+      } else if (mode === "stretch") {
+        v.style.objectFit = "fill";
+        v.style.aspectRatio = "100% / 100%";
+      }
+      showVlcOsd(`Aspect: ${aspectSelect.options[aspectSelect.selectedIndex].text}`);
+    };
+  }
+
+  // Open in VLC App Button
+  const btnOpenVlcApp = document.getElementById("btnOpenVlcApp");
+  if (btnOpenVlcApp) {
+    btnOpenVlcApp.onclick = () => {
+      const src = v.currentSrc || v.src;
+      if (!src) return toast("No active video stream");
+      const absUrl = new URL(src, window.location.href).href;
+      const isAndroid = /Android/i.test(navigator.userAgent);
+      if (isAndroid) {
+        window.location.href = `intent:${absUrl}#Intent;package=org.videolan.vlc;type=video/*;scheme=https;end`;
+      } else {
+        window.location.href = `vlc://${absUrl}`;
+      }
+      showVlcOsd("Opening in VLC App…");
+      toast("Opening stream in VLC Player…");
+    };
+  }
+
+  // Double-tap gestures for mobile rewind / forward
+  let lastTap = 0;
+  v.addEventListener("touchend", (e) => {
+    const now = Date.now();
+    if (now - lastTap < 320 && e.changedTouches && e.changedTouches[0]) {
+      const rect = v.getBoundingClientRect();
+      const x = e.changedTouches[0].clientX - rect.left;
+      if (x < rect.width * 0.4) {
+        v.currentTime = Math.max(0, v.currentTime - 10);
+        showVlcOsd("↺ -10s");
+      } else if (x > rect.width * 0.6) {
+        v.currentTime = Math.min(v.duration || v.currentTime + 10, v.currentTime + 10);
+        showVlcOsd("+10s ↻");
+      }
+    }
+    lastTap = now;
+  });
+
+  // VLC Keyboard Shortcuts
+  window.addEventListener("keydown", (e) => {
+    const player = document.getElementById("player");
+    if (!player || !player.classList.contains("open")) return;
+    if (["INPUT", "TEXTAREA", "SELECT"].includes(document.activeElement?.tagName)) return;
+
+    if (e.key === " " || e.code === "Space") {
+      e.preventDefault();
+      if (v.paused) { v.play().catch(() => {}); showVlcOsd("▶ Play"); }
+      else { v.pause(); showVlcOsd("⏸ Pause"); }
+    } else if (e.key === "ArrowLeft") {
+      e.preventDefault();
+      v.currentTime = Math.max(0, v.currentTime - 5);
+      showVlcOsd("↺ -5s");
+    } else if (e.key === "ArrowRight") {
+      e.preventDefault();
+      v.currentTime = Math.min(v.duration || v.currentTime + 5, v.currentTime + 5);
+      showVlcOsd("+5s ↻");
+    } else if (e.key === "ArrowUp") {
+      e.preventDefault();
+      const cur = Number(document.getElementById("volRange")?.value || 1);
+      setPlayerVolume(cur + 0.05);
+    } else if (e.key === "ArrowDown") {
+      e.preventDefault();
+      const cur = Number(document.getElementById("volRange")?.value || 1);
+      setPlayerVolume(cur - 0.05);
+    } else if (e.key === "m" || e.key === "M") {
+      e.preventDefault();
+      v.muted = !v.muted;
+      const btnMute = document.getElementById("btnMute");
+      if (btnMute) btnMute.textContent = v.muted ? "🔇" : "🔊";
+      showVlcOsd(v.muted ? "Muted 🔇" : "Unmuted 🔊");
+    } else if (e.key === "f" || e.key === "F") {
+      e.preventDefault();
+      if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
+      else player.requestFullscreen?.().catch(() => {});
+    } else if (e.key === "[") {
+      e.preventDefault();
+      const speeds = [0.25, 0.5, 0.75, 1, 1.25, 1.5, 1.75, 2];
+      const idx = speeds.indexOf(v.playbackRate);
+      if (idx > 0) {
+        v.playbackRate = speeds[idx - 1];
+        const speedSelect = document.getElementById("speedSelect");
+        if (speedSelect) speedSelect.value = String(v.playbackRate);
+        showVlcOsd(`Speed: ${v.playbackRate}×`);
+      }
+    } else if (e.key === "]") {
+      e.preventDefault();
+      const speeds = [0.25, 0.5, 0.75, 1, 1.25, 1.5, 1.75, 2];
+      const idx = speeds.indexOf(v.playbackRate);
+      if (idx >= 0 && idx < speeds.length - 1) {
+        v.playbackRate = speeds[idx + 1];
+        const speedSelect = document.getElementById("speedSelect");
+        if (speedSelect) speedSelect.value = String(v.playbackRate);
+        showVlcOsd(`Speed: ${v.playbackRate}×`);
+      }
+    }
+  });
 
   // Quality selector (informational — single URL source)
   const qualitySelect = document.getElementById('qualitySelect');
@@ -495,6 +690,7 @@ function setupPlayerControls() {
       const url = URL.createObjectURL(file);
       const track = document.getElementById('subTrack');
       if (track) { track.src = url; track.mode = 'showing'; }
+      showVlcOsd('Subtitles Loaded');
       toast('Subtitles loaded ✓');
     };
   }
@@ -508,6 +704,7 @@ function setupPlayerControls() {
       const on = track.mode !== 'showing';
       track.mode = on ? 'showing' : 'hidden';
       btnCC.textContent = on ? 'CC ✓' : 'CC';
+      showVlcOsd(on ? 'Subtitles ON' : 'Subtitles OFF');
       toast(on ? 'Subtitles ON' : 'Subtitles OFF');
     };
   }
