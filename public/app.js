@@ -39,6 +39,68 @@ function formatTime(sec) {
   return h > 0 ? `${h}:${pad(m)}:${pad(r)}` : `${pad(m)}:${pad(r)}`;
 }
 
+// ---- iOS / iPhone Premium Haptic Click Sound (Web Audio Synthesizer) ----
+let clickAudioCtx = null;
+let lastSoundTime = 0;
+
+function playIPhoneClickSound() {
+  const nowMs = performance.now();
+  if (nowMs - lastSoundTime < 60) return;
+  lastSoundTime = nowMs;
+
+  try {
+    const AudioCtx = window.AudioContext || window.webkitAudioContext;
+    if (!AudioCtx) return;
+    if (!clickAudioCtx) clickAudioCtx = new AudioCtx();
+    if (clickAudioCtx.state === "suspended") clickAudioCtx.resume();
+
+    const now = clickAudioCtx.currentTime;
+
+    // iOS mechanical haptic tick synthesis
+    const osc = clickAudioCtx.createOscillator();
+    const gain = clickAudioCtx.createGain();
+    const filter = clickAudioCtx.createBiquadFilter();
+
+    filter.type = "bandpass";
+    filter.frequency.setValueAtTime(1600, now);
+    filter.Q.setValueAtTime(2.8, now);
+
+    osc.type = "sine";
+    osc.frequency.setValueAtTime(950, now);
+    osc.frequency.exponentialRampToValueAtTime(140, now + 0.022);
+
+    gain.gain.setValueAtTime(0.35, now);
+    gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.025);
+
+    osc.connect(filter);
+    filter.connect(gain);
+    gain.connect(clickAudioCtx.destination);
+
+    osc.start(now);
+    osc.stop(now + 0.026);
+
+    if (navigator.vibrate) {
+      navigator.vibrate(6);
+    }
+  } catch (err) {
+    // Audio context may wait for initial interaction
+  }
+}
+
+// Global click & touch haptic listener for all interactive elements
+["click", "touchstart"].forEach((evtName) => {
+  document.addEventListener(
+    evtName,
+    (e) => {
+      const target = e.target.closest("button, a, .bnav, .movie, .card, .icon-btn, .hero-dot, select, [data-bnav], [data-play], [data-download], [data-save], [data-open]");
+      if (target) {
+        playIPhoneClickSound();
+      }
+    },
+    { capture: true, passive: true }
+  );
+});
+
 function getLocalProgress() {
   try {
     return JSON.parse(localStorage.getItem("adyamove_progress") || "{}");
