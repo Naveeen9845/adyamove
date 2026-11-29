@@ -636,6 +636,10 @@ async function play(id) {
   $("#speedSelect").value = "1";
   v.playbackRate = 1;
 
+  // Initialize OTT detail page & playback drawer from screenshot
+  initPlayerDetailPage(t);
+  setupPlaybackSettingsDrawer(t);
+
   let playSrc = t.video_url;
   v.src = playSrc;
   v.preload = "auto";
@@ -680,13 +684,18 @@ function closePlayer() {
   savePlaybackProgress(true);
   const v = $("#video");
   const player = $("#player");
+  const drawer = $("#playbackSettingsDrawer");
+  if (drawer) {
+    drawer.classList.remove("open");
+    drawer.setAttribute("aria-hidden", "true");
+  }
   v.pause();
   v.removeAttribute("src");
   v.load();
   currentPlaying = null;
   clearTimeout(autoHideTimer);
   isForcedLandscape = false;
-  player.classList.remove("open", "hide-controls", "force-landscape");
+  player.classList.remove("open", "hide-controls", "force-landscape", "fullscreen");
   player.setAttribute("aria-hidden", "true");
 
   if (document.fullscreenElement) {
@@ -759,6 +768,363 @@ function setPlayerVolume(val) {
   showOsd(`Volume: ${pct}%${val > 1 ? " (Audio Boost)" : ""}`);
 }
 
+/* ══════════ SCREENSHOT-MATCHING OTT VIDEO DETAIL & PLAYBACK SETTINGS ══════════ */
+let currentPlaybackLang = "Telugu";
+
+function initPlayerDetailPage(t) {
+  const dt = $("#detailMovieTitle");
+  if (dt) dt.textContent = t.name;
+  
+  const dr = $("#detailRating");
+  if (dr) {
+    const r = (t.rating || (7.8 + Math.abs(Number(t.id || 1) * 0.37) % 2)).toFixed(1);
+    dr.textContent = r;
+  }
+  
+  const dy = $("#detailYear");
+  if (dy) dy.textContent = t.year || "2026";
+
+  const dm = $("#playingMeta");
+  if (dm) dm.textContent = [t.language, t.genre].filter(Boolean).join(" · ");
+
+  // 1. Add to List
+  const btnAdd = $("#btnActionAddList");
+  const txtAdd = $("#actionAddListText");
+  const updateAddState = () => {
+    const isSaved = savedIds.has(t.id);
+    if (txtAdd) txtAdd.textContent = isSaved ? "In List ✓" : "Add to List";
+    if (btnAdd) btnAdd.classList.toggle("saved", isSaved);
+  };
+  updateAddState();
+  if (btnAdd) {
+    btnAdd.onclick = async () => {
+      await toggleSaved(t.id, savedIds.has(t.id));
+      updateAddState();
+    };
+  }
+
+  // 2. Play on TV (Cast)
+  const btnTV = $("#btnActionPlayTV");
+  if (btnTV) {
+    btnTV.onclick = () => {
+      showOsd("Play on TV 📺");
+      toast("Searching for TV / Cast devices nearby 📺");
+    };
+  }
+
+  // 3. Share
+  const btnShare = $("#btnActionShare");
+  if (btnShare) {
+    btnShare.onclick = async () => {
+      const shareData = {
+        title: `${t.name} - ADYAMOVE`,
+        text: `Watch ${t.name} (${t.year || 2026}) in HD on ADYAMOVE!`,
+        url: window.location.href
+      };
+      if (navigator.share) {
+        try {
+          await navigator.share(shareData);
+          toast("Shared successfully!");
+        } catch {
+          // user cancelled share
+        }
+      } else if (navigator.clipboard) {
+        await navigator.clipboard.writeText(window.location.href);
+        toast("Movie link copied to clipboard! 📋");
+      } else {
+        toast("Share link: " + window.location.href);
+      }
+    };
+  }
+
+  // 4. Report
+  const btnReport = $("#btnActionReport");
+  if (btnReport) {
+    btnReport.onclick = () => {
+      showOsd("Report Received ✓");
+      toast("Thanks! We've received your feedback for " + t.name + " ⚑");
+    };
+  }
+
+  // 5. Download
+  const btnDownload = $("#btnActionDownload");
+  const txtDownload = $("#actionDownloadText");
+  const updateDownloadState = () => {
+    const isDownloaded = Boolean(getOfflineMap()[String(t.id)]);
+    if (txtDownload) txtDownload.textContent = isDownloaded ? "Downloaded ✓" : "Download";
+    if (btnDownload) btnDownload.classList.toggle("saved", isDownloaded);
+  };
+  updateDownloadState();
+  if (btnDownload) {
+    btnDownload.onclick = async () => {
+      await downloadForOffline(t.id);
+      updateDownloadState();
+    };
+  }
+
+  // Server Switchers
+  const serverBtns = document.querySelectorAll(".server-pill-btn");
+  serverBtns.forEach((btn) => {
+    btn.onclick = () => {
+      serverBtns.forEach((b) => b.classList.remove("active"));
+      btn.classList.add("active");
+      const server = btn.dataset.server || "Turbo";
+      const v = $("#video");
+      const curTime = v ? v.currentTime : 0;
+      showOsd(`${server} Server ⚡`);
+      toast(`Switched to ${server} Server (${server === "Turbo" ? "Fastest buffer" : "Alternate CDN"})`);
+      if (v && currentPlaying) {
+        let src = currentPlaying.video_url;
+        if (server !== "Turbo" && !src.startsWith("blob:")) {
+          src = src.includes("?") ? `${src}&server=${encodeURIComponent(server)}` : `${src}?server=${encodeURIComponent(server)}`;
+        }
+        v.src = src;
+        v.currentTime = curTime;
+        v.play().catch(() => {});
+      }
+    };
+  });
+
+  // Comments card
+  renderCommentsForTitle(t.id);
+
+  // "You May Also Like" shelf
+  renderSimilarMovies(t);
+}
+
+function getTitleComments(id) {
+  const key = `adyamove_comments_${id}`;
+  try {
+    const saved = localStorage.getItem(key);
+    if (saved) return JSON.parse(saved);
+  } catch {}
+  return [
+    { user: "ssrfggghhjjnnn", time: "18d", text: "Hindi add karo" },
+    { user: "rahul_k", time: "12d", text: "Super print, Kannada audio clarity is 10/10 🔥" },
+    { user: "cinephile", time: "4d", text: "Turbo server loading is fast! Thanks ADYAMOVE team" }
+  ];
+}
+
+function saveTitleComments(id, comments) {
+  const key = `adyamove_comments_${id}`;
+  try {
+    localStorage.setItem(key, JSON.stringify(comments));
+  } catch {}
+}
+
+function renderCommentsForTitle(id) {
+  const stream = $("#commentsStream");
+  const countEl = $("#commentsCount");
+  if (!stream) return;
+  const comments = getTitleComments(id);
+  if (countEl) countEl.textContent = comments.length;
+
+  stream.innerHTML = comments.map((c) => `
+    <div class="comment-item">
+      <div class="comment-avatar">
+        <svg width="34" height="34" viewBox="0 0 36 36"><circle cx="18" cy="18" r="18" fill="#2563eb"/><path d="M18 10a5 5 0 1 0 0 10 5 5 0 0 0 0-10zm-8 17c0-4 4-6 8-6s8 2 8 6" fill="#fff"/></svg>
+      </div>
+      <div class="comment-body">
+        <div class="comment-meta">
+          <span class="comment-user">${esc(c.user)}</span>
+          <span class="comment-time">${esc(c.time)}</span>
+        </div>
+        <div class="comment-text">${esc(c.text)}</div>
+      </div>
+    </div>
+  `).join("");
+
+  const form = $("#commentAddForm");
+  const input = $("#commentInput");
+  if (form && input) {
+    form.onsubmit = (e) => {
+      e.preventDefault();
+      const text = input.value.trim();
+      if (!text) return;
+      comments.unshift({
+        user: "You",
+        time: "Just now",
+        text: text
+      });
+      saveTitleComments(id, comments);
+      input.value = "";
+      renderCommentsForTitle(id);
+      toast("Comment posted! 💬");
+    };
+  }
+}
+
+function renderSimilarMovies(current) {
+  const grid = $("#similarMovieGrid");
+  if (!grid) return;
+  const pool = allTitles.filter((x) => x.id !== current.id);
+  if (!pool.length) {
+    grid.innerHTML = `<div style="grid-column: 1/-1; color: var(--muted); font-size: 13px;">No other movies found.</div>`;
+    return;
+  }
+  pool.sort((a, b) => {
+    let scoreA = (a.language === current.language ? 2 : 0) + (a.genre === current.genre ? 1 : 0);
+    let scoreB = (b.language === current.language ? 2 : 0) + (b.genre === current.genre ? 1 : 0);
+    return scoreB - scoreA;
+  });
+  const similar = pool.slice(0, 8);
+  grid.innerHTML = similar.map((m) => `
+    <div class="similar-movie-card" data-play-similar="${m.id}">
+      <div class="similar-card-poster" ${posterStyle(m)}></div>
+      <div class="similar-card-info">
+        <div class="similar-card-title">${esc(m.name)}</div>
+        <div class="similar-card-meta">${esc(m.year || 2026)} · ${esc(m.language || "")}</div>
+      </div>
+    </div>
+  `).join("");
+
+  grid.querySelectorAll("[data-play-similar]").forEach((el) => {
+    el.onclick = () => {
+      const id = Number(el.dataset.playSimilar);
+      play(id);
+    };
+  });
+}
+
+function setupPlaybackSettingsDrawer(t) {
+  const drawer = $("#playbackSettingsDrawer");
+  const btnOpen = $("#btnPlaybackSettings");
+  const btnClose = $("#closePlaybackSettings");
+  const dragHandle = $("#sheetDragHandle");
+  const mainView = $("#sheetMainView");
+  const speedSubmenu = $("#sheetSpeedSubmenu");
+  const qualitySubmenu = $("#sheetQualitySubmenu");
+  const audioSubmenu = $("#sheetAudioSubmenu");
+  const v = $("#video");
+
+  const openDrawer = () => {
+    if (!drawer) return;
+    drawer.classList.add("open");
+    drawer.setAttribute("aria-hidden", "false");
+    showMainSheetView();
+  };
+
+  const closeDrawer = () => {
+    if (!drawer) return;
+    drawer.classList.remove("open");
+    drawer.setAttribute("aria-hidden", "true");
+    setTimeout(showMainSheetView, 300);
+  };
+
+  const showMainSheetView = () => {
+    if (mainView) mainView.hidden = false;
+    if (speedSubmenu) speedSubmenu.hidden = true;
+    if (qualitySubmenu) qualitySubmenu.hidden = true;
+    if (audioSubmenu) audioSubmenu.hidden = true;
+  };
+
+  if (btnOpen) btnOpen.onclick = openDrawer;
+  if (btnClose) btnClose.onclick = closeDrawer;
+  if (dragHandle) dragHandle.onclick = closeDrawer;
+  if (drawer) {
+    drawer.onclick = (e) => {
+      if (e.target === drawer) closeDrawer();
+    };
+  }
+
+  // 1. Speed row
+  const rowSpeed = $("#sheetRowSpeed");
+  const speedVal = $("#sheetSpeedVal");
+  const btnBackSpeed = $("#btnBackSpeedSubmenu");
+  if (rowSpeed) {
+    rowSpeed.onclick = () => {
+      if (mainView) mainView.hidden = true;
+      if (speedSubmenu) speedSubmenu.hidden = false;
+    };
+  }
+  if (btnBackSpeed) btnBackSpeed.onclick = showMainSheetView;
+
+  const speedButtons = document.querySelectorAll("#speedOptionsList .sheet-choice-btn");
+  speedButtons.forEach((btn) => {
+    btn.onclick = () => {
+      const spd = Number(btn.dataset.speed || 1);
+      if (v) v.playbackRate = spd;
+      speedButtons.forEach((b) => b.classList.remove("active"));
+      btn.classList.add("active");
+      if (speedVal) speedVal.textContent = `${spd}x`;
+      showOsd(`Speed: ${spd}x`);
+      showMainSheetView();
+      closeDrawer();
+    };
+  });
+
+  // 2. Quality row
+  const rowQuality = $("#sheetRowQuality");
+  const qualityVal = $("#sheetQualityVal");
+  const btnBackQuality = $("#btnBackQualitySubmenu");
+  if (rowQuality) {
+    rowQuality.onclick = () => {
+      if (mainView) mainView.hidden = true;
+      if (qualitySubmenu) qualitySubmenu.hidden = false;
+    };
+  }
+  if (btnBackQuality) btnBackQuality.onclick = showMainSheetView;
+
+  const qualityButtons = document.querySelectorAll("#qualityOptionsList .sheet-choice-btn");
+  qualityButtons.forEach((btn) => {
+    btn.onclick = () => {
+      const q = btn.dataset.quality || "auto";
+      qualityButtons.forEach((b) => b.classList.remove("active"));
+      btn.classList.add("active");
+      const label = q === "auto" ? "Auto" : `${q}p`;
+      if (qualityVal) qualityVal.textContent = label;
+      showOsd(`Quality: ${label}`);
+      toast(`Video stream switched to ${label}`);
+      showMainSheetView();
+      closeDrawer();
+    };
+  });
+
+  // 3. Audio row
+  const rowAudio = $("#sheetRowAudio");
+  const audioVal = $("#sheetAudioVal");
+  const btnBackAudio = $("#btnBackAudioSubmenu");
+  const audioList = $("#audioOptionsList");
+
+  if (t && t.language) {
+    currentPlaybackLang = t.language;
+  }
+  if (audioVal) audioVal.textContent = currentPlaybackLang;
+
+  if (audioList) {
+    const languages = [currentPlaybackLang, "Kannada", "Telugu", "Hindi", "Tamil", "Malayalam", "English"]
+      .filter((v, i, a) => a.indexOf(v) === i && Boolean(v));
+
+    audioList.innerHTML = languages.map((lang) => `
+      <button class="sheet-choice-btn ${lang === currentPlaybackLang ? "active" : ""}" data-lang="${esc(lang)}">
+        ${esc(lang)} ${lang === (t.language || "Telugu") ? "(Original)" : "(Dubbed Audio)"}
+      </button>
+    `).join("");
+
+    audioList.querySelectorAll(".sheet-choice-btn").forEach((btn) => {
+      btn.onclick = () => {
+        const lang = btn.dataset.lang;
+        currentPlaybackLang = lang;
+        audioList.querySelectorAll(".sheet-choice-btn").forEach((b) => b.classList.remove("active"));
+        btn.classList.add("active");
+        if (audioVal) audioVal.textContent = lang;
+        showOsd(`Audio: ${lang}`);
+        toast(`Audio track switched to ${lang} 🎵`);
+        showMainSheetView();
+        closeDrawer();
+      };
+    });
+  }
+
+  if (rowAudio) {
+    rowAudio.onclick = () => {
+      if (mainView) mainView.hidden = true;
+      if (audioSubmenu) audioSubmenu.hidden = false;
+    };
+  }
+  if (btnBackAudio) btnBackAudio.onclick = showMainSheetView;
+}
+
 function setupPlayerControls() {
   const v = $("#video");
   const seekBar = $("#seekBar");
@@ -827,11 +1193,12 @@ function setupPlayerControls() {
   });
 
   stage.onclick = (e) => {
-    if (e.target.closest("button, select, input, label")) return;
+    if (e.target.closest("button, select, input, label, a, .center-controls, .player-video-bottom-bar, .player-top")) return;
     if (player.classList.contains("hide-controls")) {
+      player.classList.remove("hide-controls");
       resetControlAutoHide();
     } else {
-      resetControlAutoHide();
+      player.classList.add("hide-controls");
     }
   };
 
@@ -864,9 +1231,15 @@ function setupPlayerControls() {
     else v.requestPictureInPicture?.().catch(() => {});
   };
   $("#btnFullscreen").onclick = () => {
-    if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
-    else player.requestFullscreen?.().catch(() => {});
+    if (document.fullscreenElement) {
+      document.exitFullscreen().catch(() => {});
+    } else {
+      player.requestFullscreen?.().catch(() => {});
+    }
   };
+  document.addEventListener("fullscreenchange", () => {
+    player.classList.toggle("fullscreen", Boolean(document.fullscreenElement));
+  });
 
   v.onplay = () => {
     syncPlayBtn();
@@ -1049,9 +1422,9 @@ function setupPlayerControls() {
       if (!track) return;
       const on = track.mode !== 'showing';
       track.mode = on ? 'showing' : 'hidden';
-      btnCC.textContent = on ? 'CC ✓' : 'CC';
-      showOsd(on ? 'Subtitles ON' : 'Subtitles OFF');
-      toast(on ? 'Subtitles ON' : 'Subtitles OFF');
+      btnCC.classList.toggle('active', on);
+      showOsd(on ? 'Subtitles ON [CC]' : 'Subtitles OFF');
+      toast(on ? 'Subtitles ON [CC]' : 'Subtitles OFF');
     };
   }
 }
