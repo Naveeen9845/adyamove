@@ -80,6 +80,39 @@ CREATE TABLE IF NOT EXISTS settings (
 `);
 db.exec("PRAGMA foreign_keys = ON");
 
+// Migrations for enhanced columns
+["backdrop_url TEXT DEFAULT ''", "tmdb_id INTEGER DEFAULT 0", "rating REAL DEFAULT 0", "duration_min INTEGER DEFAULT 0", "file_size INTEGER DEFAULT 0", "file_hash TEXT DEFAULT ''"].forEach((col) => {
+  try { db.exec(`ALTER TABLE titles ADD COLUMN ${col}`); } catch {}
+});
+
+function checkDuplicateTitle(name, year = null, language = null, excludeId = null) {
+  if (!name || !name.trim()) return null;
+  const cleanName = name.trim().toLowerCase();
+  let sql = "SELECT id, name, year, language, type, published FROM titles WHERE LOWER(TRIM(name)) = ?";
+  const params = [cleanName];
+
+  if (year) {
+    sql += " AND (year = ? OR year IS NULL)";
+    params.push(Number(year));
+  }
+  if (language && language !== "All") {
+    sql += " AND language = ?";
+    params.push(language);
+  }
+  if (excludeId) {
+    sql += " AND id != ?";
+    params.push(Number(excludeId));
+  }
+  sql += " LIMIT 1";
+
+  return db.prepare(sql).get(...params) || null;
+}
+
+function findDuplicateByHash(fileHash) {
+  if (!fileHash) return null;
+  return db.prepare("SELECT id, name, year, language FROM titles WHERE file_hash = ? AND file_hash != '' LIMIT 1").get(fileHash) || null;
+}
+
 const rawAdminCode = (process.env.ADMIN_CODE || process.env.ADMIN_ENTRY_CODE || process.env.ADMIN_PASSWORD || "adyamove9845").trim();
 const existingCode = db.prepare("SELECT value FROM settings WHERE key='admin_code_hash'").get();
 if (!existingCode && rawAdminCode) {
@@ -136,4 +169,14 @@ function titleRow(row) {
   return { ...row, video_url: row.video_file ? `/api/videos/${row.id}/stream` : row.video_url };
 }
 
-module.exports = { ROOT, DATA_DIR, UPLOAD_DIR, DOWNLOAD_DIR, JWT_SECRET, db, titleRow };
+module.exports = {
+  ROOT,
+  DATA_DIR,
+  UPLOAD_DIR,
+  DOWNLOAD_DIR,
+  JWT_SECRET,
+  db,
+  titleRow,
+  checkDuplicateTitle,
+  findDuplicateByHash,
+};

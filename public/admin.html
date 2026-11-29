@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
   <meta name="theme-color" content="#000000">
   <meta name="robots" content="noindex,nofollow">
-  <title>ADYAMOVE — Admin Studio</title>
+  <title>ADYAMOVE — Admin Studio 2.0</title>
   <link rel="stylesheet" href="/styles.css">
 </head>
 <body>
@@ -24,68 +24,441 @@
     </div>
   </header>
 
-  <main style="padding-top:84px;padding-bottom:60px;max-width:960px;margin:0 auto">
+  <main style="padding-top:84px;padding-bottom:60px;max-width:1040px;margin:0 auto">
+    <!-- Admin Unlock Gate -->
     <section id="adminGate" style="padding:40px 16px;display:flex;justify-content:center">
       <div class="upload-form" style="max-width:400px;width:100%;margin-top:0">
         <small class="eyebrow">ADMIN ACCESS</small>
         <h2 style="margin:6px 0 6px">Enter Admin Code</h2>
-        <p class="muted" style="margin:0 0 16px;font-size:13px">Separate admin control panel. Enter your single entry code.</p>
+        <p class="muted" style="margin:0 0 16px;font-size:13px">Control panel for movie uploads, TMDB metadata, and streaming.</p>
         <form id="adminGateForm" style="display:flex;flex-direction:column;gap:10px">
           <div style="display:flex;gap:8px;align-items:center">
             <input id="entryCodeInput" name="code" type="password" placeholder="Enter entry code" required autocomplete="off" style="flex:1">
             <button id="toggleCodeBtn" class="outline" type="button" style="white-space:nowrap;padding:9px 12px">Show</button>
           </div>
-          <button class="primary" type="submit" style="margin-top:4px">Enter Admin</button>
+          <button class="primary" type="submit" style="margin-top:4px">Enter Admin Studio</button>
           <p class="muted" id="gateError" style="color:var(--danger);min-height:18px;margin:0"></p>
         </form>
       </div>
     </section>
 
+    <!-- Admin Studio Dashboard -->
     <section id="adminStudio" hidden style="padding:0 16px">
-      <div class="section-head" style="padding:12px 0 0">
-        <div>
-          <small class="eyebrow">ADMIN STUDIO</small>
-          <h2>Publish &amp; Manage</h2>
+      <!-- Top Stats Bar -->
+      <div class="admin-stats-bar">
+        <div class="admin-stat-chip">Total Titles: <strong id="statTotal">0</strong></div>
+        <div class="admin-stat-chip">Movies: <strong id="statMovies">0</strong></div>
+        <div class="admin-stat-chip">Web Series: <strong id="statSeries">0</strong></div>
+        <div class="admin-stat-chip" style="margin-left:auto;color:var(--muted)">TMDB API: <span id="statTmdbStatus" style="color:#4ade80">Ready ✓</span></div>
+      </div>
+
+      <!-- Navigation Tabs -->
+      <nav class="admin-tabs" id="adminTabs">
+        <button class="admin-tab-btn active" data-tab="tabLibrary">🎬 Titles Library</button>
+        <button class="admin-tab-btn" data-tab="tabSingle">➕ Add Single Title</button>
+        <button class="admin-tab-btn" data-tab="tabBulk">📦 Bulk Upload &amp; Import</button>
+        <button class="admin-tab-btn" data-tab="tabSettings">⚙️ Settings &amp; API Keys</button>
+      </nav>
+
+      <!-- TAB 1: TITLES LIBRARY -->
+      <div id="tabLibrary" class="tab-pane">
+        <!-- Search & Filter Controls -->
+        <div class="admin-filter-bar">
+          <input id="adminSearchInput" type="search" placeholder="Search by title, genre..." style="flex:1;min-width:200px">
+          <select id="adminLangFilter">
+            <option value="All">All Languages</option>
+            <option value="Kannada">Kannada</option>
+            <option value="Telugu">Telugu</option>
+            <option value="Tamil">Tamil</option>
+            <option value="Hindi">Hindi</option>
+            <option value="Malayalam">Malayalam</option>
+            <option value="English">English</option>
+            <option value="Bengali">Bengali</option>
+            <option value="Marathi">Marathi</option>
+            <option value="Multi-Audio">Multi-Audio</option>
+            <option value="Other">Other</option>
+          </select>
+          <select id="adminTypeFilter">
+            <option value="">All Types</option>
+            <option value="movie">Movies</option>
+            <option value="series">Web Series</option>
+          </select>
+          <select id="adminPubFilter">
+            <option value="">All Status</option>
+            <option value="1">Published</option>
+            <option value="0">Hidden</option>
+          </select>
+          <button id="btnRefreshList" class="outline" title="Refresh Titles">↻ Refresh</button>
+        </div>
+
+        <!-- Batch Actions Bar -->
+        <div class="batch-bar" id="batchBar" style="display:none">
+          <span style="font-size:13px;font-weight:600"><span id="batchCount">0</span> selected:</span>
+          <button id="btnBatchPublish" class="outline" style="color:#4ade80;border-color:#4ade80">Publish Selected</button>
+          <button id="btnBatchUnpublish" class="outline" style="color:#fbbf24;border-color:#fbbf24">Hide Selected</button>
+          <button id="btnBatchDelete" class="outline" style="color:var(--danger);border-color:var(--danger)">Delete Selected</button>
+        </div>
+
+        <div id="adminTitlesList" style="margin-top:16px">
+          <p class="muted">Loading titles…</p>
         </div>
       </div>
 
-      <form id="uploadForm" class="upload-form">
-        <h3>Add New Title</h3>
-        <div class="form-grid">
-          <label style="display:flex;flex-direction:column;gap:4px;font-size:12px;color:var(--muted)">Title<input name="name" required maxlength="160" placeholder="Movie or series title"></label>
-          <label style="display:flex;flex-direction:column;gap:4px;font-size:12px;color:var(--muted)">Type<select name="type"><option value="movie">Movie</option><option value="series">Web Series</option></select></label>
-          <label style="display:flex;flex-direction:column;gap:4px;font-size:12px;color:var(--muted)">Language<select name="language"><option>Kannada</option><option>Telugu</option><option>Tamil</option><option>Hindi</option><option>English</option></select></label>
-          <label style="display:flex;flex-direction:column;gap:4px;font-size:12px;color:var(--muted)">Genre<input name="genre" placeholder="Drama, Action…"></label>
-          <label style="display:flex;flex-direction:column;gap:4px;font-size:12px;color:var(--muted)">Year<input name="year" type="number" min="1900" max="2100" placeholder="2025"></label>
-          <label style="display:flex;flex-direction:column;gap:4px;font-size:12px;color:var(--muted)">Poster URL<input name="poster_url" type="url" placeholder="https://…/poster.jpg"></label>
-          <label class="span2" style="display:flex;flex-direction:column;gap:4px;font-size:12px;color:var(--muted)">Video URL (MP4/WebM/M3U8)<input name="video_url" type="url" placeholder="https://…/movie.mp4"></label>
-          <label class="span2" style="display:flex;flex-direction:column;gap:4px;font-size:12px;color:var(--muted)">Or Upload Video File<input name="video" type="file" accept="video/mp4,video/webm,video/ogg,video/quicktime"></label>
-          <label class="span2" style="display:flex;flex-direction:column;gap:4px;font-size:12px;color:var(--muted)">Description<textarea name="description" rows="3" placeholder="Short synopsis…"></textarea></label>
-          <div class="span2" style="display:flex;align-items:center;gap:12px">
-            <button class="primary" type="submit">Publish Title</button>
-            <span id="uploadMsg" class="muted"></span>
+      <!-- TAB 2: ADD SINGLE TITLE (WITH TMDB AUTO-FETCH) -->
+      <div id="tabSingle" class="tab-pane" style="display:none">
+        <form id="uploadForm" class="upload-form">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;flex-wrap:wrap;gap:8px">
+            <h3 style="margin:0">Add Movie / Web Series</h3>
+            <span class="badge-pill rating">⚡ TMDB Auto-Fetch Enabled</span>
+          </div>
+
+          <!-- Duplicate Warning Banner -->
+          <div id="singleDupWarning" class="dup-warning" style="display:none">
+            <span>⚠️</span>
+            <span id="singleDupText">Duplicate movie detected in database!</span>
+          </div>
+
+          <div class="form-grid">
+            <div class="span2" style="display:flex;flex-direction:column;gap:6px">
+              <label style="font-size:12px;color:var(--muted)">Movie Title</label>
+              <div style="display:flex;gap:8px">
+                <input id="titleInput" name="name" required maxlength="160" placeholder="e.g. Kantara, KGF, Inception..." style="flex:1">
+                <button type="button" id="btnAutoFetchSingle" class="primary" style="white-space:nowrap;padding:8px 16px;background:linear-gradient(135deg,#a855f7,#ec4899)">
+                  ⚡ Auto-Fetch (TMDB)
+                </button>
+              </div>
+              <small class="muted">Enter movie name and click 'Auto-Fetch' to automatically populate poster, synopsis, genre, and year!</small>
+            </div>
+
+            <label style="display:flex;flex-direction:column;gap:4px;font-size:12px;color:var(--muted)">
+              Type
+              <select name="type" id="typeInput">
+                <option value="movie">Movie</option>
+                <option value="series">Web Series</option>
+              </select>
+            </label>
+
+            <label style="display:flex;flex-direction:column;gap:4px;font-size:12px;color:var(--muted)">
+              Language
+              <select name="language" id="langInput">
+                <option value="Kannada">Kannada (ಕನ್ನಡ)</option>
+                <option value="Telugu">Telugu (తెలుగు)</option>
+                <option value="Tamil">Tamil (தமிழ்)</option>
+                <option value="Hindi">Hindi (हिंदी)</option>
+                <option value="Malayalam">Malayalam (മലയാളം)</option>
+                <option value="English">English</option>
+                <option value="Bengali">Bengali</option>
+                <option value="Marathi">Marathi</option>
+                <option value="Multi-Audio">Multi-Audio</option>
+                <option value="Other">Other</option>
+              </select>
+            </label>
+
+            <label style="display:flex;flex-direction:column;gap:4px;font-size:12px;color:var(--muted)">
+              Release Year
+              <input name="year" id="yearInput" type="number" min="1900" max="2100" placeholder="e.g. 2024">
+            </label>
+
+            <label style="display:flex;flex-direction:column;gap:4px;font-size:12px;color:var(--muted)">
+              Rating (1 - 10)
+              <input name="rating" id="ratingInput" type="number" step="0.1" min="1" max="10" placeholder="e.g. 8.5">
+            </label>
+
+            <label class="span2" style="display:flex;flex-direction:column;gap:4px;font-size:12px;color:var(--muted)">
+              Genre
+              <input name="genre" id="genreInput" placeholder="Action, Drama, Thriller…">
+            </label>
+
+            <label class="span2" style="display:flex;flex-direction:column;gap:4px;font-size:12px;color:var(--muted)">
+              Poster URL (Auto-fetched or custom)
+              <input name="poster_url" id="posterInput" type="url" placeholder="https://image.tmdb.org/t/p/w500/…">
+            </label>
+
+            <label class="span2" style="display:flex;flex-direction:column;gap:4px;font-size:12px;color:var(--muted)">
+              Video Stream URL (MP4 / WebM / M3U8 HLS / Cloudflare R2 / S3)
+              <input name="video_url" id="videoUrlInput" type="url" placeholder="https://storage.googleapis.com/.../movie.mp4">
+            </label>
+
+            <div class="span2" style="display:flex;flex-direction:column;gap:4px">
+              <label style="font-size:12px;color:var(--muted)">Or Upload Video File Directly (MP4, WebM, MKV, MOV)</label>
+              <input name="video" id="videoFileInput" type="file" accept="video/mp4,video/webm,video/ogg,video/quicktime,video/x-matroska,video/mkv">
+            </div>
+
+            <label class="span2" style="display:flex;flex-direction:column;gap:4px;font-size:12px;color:var(--muted)">
+              Description / Synopsis
+              <textarea name="description" id="descInput" rows="3" placeholder="Plot synopsis…"></textarea>
+            </label>
+
+            <!-- Single Upload Progress Bar -->
+            <div id="singleProgressBox" class="span2 upload-progress-card" style="display:none">
+              <div class="progress-meta">
+                <span id="singleProgressStatus">Uploading video file…</span>
+                <span id="singleProgressPct">0%</span>
+              </div>
+              <div class="progress-bar-container">
+                <div id="singleProgressBar" class="progress-bar-value"></div>
+              </div>
+              <div class="progress-meta">
+                <span id="singleProgressBytes">0 MB / 0 MB</span>
+                <span id="singleProgressSpeed">0 MB/s</span>
+              </div>
+            </div>
+
+            <div class="span2" style="display:flex;align-items:center;gap:14px;margin-top:8px;flex-wrap:wrap">
+              <button id="btnPublishSingle" class="primary" type="submit" style="padding:10px 24px">Publish Title</button>
+              <label style="display:flex;align-items:center;gap:6px;font-size:12px;color:var(--muted);cursor:pointer">
+                <input type="checkbox" id="checkAllowDuplicate"> Allow duplicate if title already exists
+              </label>
+              <span id="uploadMsg" class="muted"></span>
+            </div>
+          </div>
+
+          <div class="legal-notice">
+            ⚖️ <strong>Legal Notice:</strong> Upload or stream only legally authorized, licensed, public domain, or Creative Commons (CC) content that you have rights to distribute.
+          </div>
+        </form>
+      </div>
+
+      <!-- TAB 3: BULK UPLOAD & IMPORT -->
+      <div id="tabBulk" class="tab-pane" style="display:none">
+        <!-- Sub-section 1: Bulk Video Files Upload -->
+        <div class="upload-form">
+          <h3>Bulk Video File Upload</h3>
+          <p class="muted" style="font-size:13px;margin:-6px 0 16px">Upload multiple movie video files at once. The server automatically detects titles, years, and languages from filenames and queries TMDB for posters and synopses!</p>
+
+          <div class="bulk-dropzone" id="bulkDropzone">
+            <svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="#a855f7" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="margin-bottom:8px"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+            <h4 style="margin:0">Click to Select Multiple Videos or Drag &amp; Drop Here</h4>
+            <p>Supports MP4, WebM, MKV, MOV (up to 30 files in one batch)</p>
+            <input type="file" id="bulkFileInput" multiple accept="video/mp4,video/webm,video/ogg,video/quicktime,video/x-matroska,video/mkv" style="display:none">
+          </div>
+
+          <div class="form-grid">
+            <label style="display:flex;flex-direction:column;gap:4px;font-size:12px;color:var(--muted)">
+              Default Language (if not detected in filename)
+              <select id="bulkDefaultLang">
+                <option value="Kannada">Kannada</option>
+                <option value="Telugu">Telugu</option>
+                <option value="Tamil">Tamil</option>
+                <option value="Hindi">Hindi</option>
+                <option value="Malayalam">Malayalam</option>
+                <option value="English">English</option>
+                <option value="Multi-Audio">Multi-Audio</option>
+              </select>
+            </label>
+
+            <label style="display:flex;flex-direction:column;gap:4px;font-size:12px;color:var(--muted)">
+              Default Type
+              <select id="bulkDefaultType">
+                <option value="movie">Movie</option>
+                <option value="series">Web Series</option>
+              </select>
+            </label>
+
+            <div class="span2" style="display:flex;gap:18px;flex-wrap:wrap">
+              <label style="display:flex;align-items:center;gap:6px;font-size:13px;cursor:pointer">
+                <input type="checkbox" id="checkBulkAutoTmdb" checked> ⚡ Auto-fetch TMDB posters &amp; synopses from movie name
+              </label>
+              <label style="display:flex;align-items:center;gap:6px;font-size:13px;cursor:pointer">
+                <input type="checkbox" id="checkBulkSkipDups" checked> 🛡️ Skip duplicate titles automatically
+              </label>
+            </div>
+
+            <!-- Bulk Upload Progress Card -->
+            <div id="bulkProgressBox" class="span2 upload-progress-card" style="display:none">
+              <div class="progress-meta">
+                <span id="bulkProgressStatus">Uploading files…</span>
+                <span id="bulkProgressPct">0%</span>
+              </div>
+              <div class="progress-bar-container">
+                <div id="bulkProgressBar" class="progress-bar-value"></div>
+              </div>
+              <div class="progress-meta">
+                <span id="bulkProgressFiles">0 / 0 files completed</span>
+                <span id="bulkProgressSpeed">0 MB/s</span>
+              </div>
+
+              <!-- Selected files list -->
+              <div class="file-progress-list" id="bulkFileList"></div>
+            </div>
+
+            <div class="span2" style="display:flex;align-items:center;gap:12px;margin-top:10px">
+              <button id="btnStartBulkUpload" class="primary" style="padding:10px 24px" disabled>Start Bulk Video Upload</button>
+              <span id="bulkUploadMsg" class="muted">No files chosen yet.</span>
+            </div>
           </div>
         </div>
-      </form>
 
-      <div id="adminTitles" style="margin-top:20px"></div>
+        <!-- Sub-section 2: Bulk JSON / URL Importer -->
+        <div class="upload-form" style="margin-top:20px">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;flex-wrap:wrap;gap:8px">
+            <h3 style="margin:0">Batch JSON / URL Importer</h3>
+            <button id="btnLoadSampleJson" class="outline" type="button" style="font-size:12px;padding:4px 10px">Load Sample JSON</button>
+          </div>
+          <p class="muted" style="font-size:13px;margin:0 0 12px">Paste an array of movie objects to import 10, 50, or 100 titles in 1 click.</p>
 
-      <form id="adminCodeForm" class="upload-form" style="margin-top:20px">
-        <h3>Change Admin Entry Code</h3>
-        <div class="form-grid">
-          <label style="display:flex;flex-direction:column;gap:4px;font-size:12px;color:var(--muted)">Current Entry Code<input name="current_code" type="password" required autocomplete="off" placeholder="Current entry code"></label>
-          <label style="display:flex;flex-direction:column;gap:4px;font-size:12px;color:var(--muted)">New Entry Code<input name="new_code" type="password" required minlength="4" autocomplete="off" placeholder="New entry code (4+ chars)"></label>
-          <div class="span2" style="display:flex;align-items:center;gap:12px">
-            <button class="primary" type="submit">Update Entry Code</button>
-            <span id="codeMsg" class="muted"></span>
+          <textarea id="bulkJsonInput" rows="7" style="width:100%;font-family:monospace;font-size:12px;background:rgba(0,0,0,0.5);border:1px solid var(--border);border-radius:8px;padding:10px;color:#fff" placeholder='[
+  {
+    "name": "Kantara",
+    "year": 2022,
+    "language": "Kannada",
+    "genre": "Action, Drama",
+    "video_url": "https://example.com/kantara.mp4"
+  }
+]'></textarea>
+
+          <div style="display:flex;align-items:center;gap:12px;margin-top:12px">
+            <button id="btnImportJson" class="primary" style="padding:8px 20px">Import Batch Titles</button>
+            <span id="importJsonMsg" class="muted"></span>
           </div>
         </div>
-      </form>
+      </div>
+
+      <!-- TAB 4: SETTINGS & STORAGE -->
+      <div id="tabSettings" class="tab-pane" style="display:none">
+        <!-- TMDB API Key Config -->
+        <form id="tmdbConfigForm" class="upload-form">
+          <h3>TMDB API Key (The Movie Database)</h3>
+          <p class="muted" style="font-size:13px;margin:-6px 0 14px">Used to automatically fetch official posters, high-res backdrops, release years, genres, and ratings. Get a free API key from <a href="https://www.themoviedb.org/settings/api" target="_blank" style="color:#c084fc">themoviedb.org</a>.</p>
+
+          <div class="form-grid">
+            <label class="span2" style="display:flex;flex-direction:column;gap:4px;font-size:12px;color:var(--muted)">
+              TMDB API Key (v3 auth)
+              <input name="tmdb_api_key" id="tmdbKeyInput" type="text" placeholder="e.g. 45db659d573090623d8c82eb55b0a394" autocomplete="off">
+            </label>
+            <div class="span2" style="display:flex;align-items:center;gap:12px">
+              <button class="primary" type="submit">Save TMDB Key</button>
+              <button type="button" id="btnTestTmdb" class="outline">Test Connection</button>
+              <span id="tmdbKeyMsg" class="muted"></span>
+            </div>
+          </div>
+        </form>
+
+        <!-- Cloud Storage S3 / Cloudflare R2 -->
+        <form id="storageConfigForm" class="upload-form" style="margin-top:20px">
+          <h3>Cloud Storage Configuration (S3 / Cloudflare R2)</h3>
+          <p class="muted" style="font-size:13px;margin:-6px 0 14px">Store videos locally on server or offload to high-speed cloud object storage (Cloudflare R2, AWS S3, Wasabi).</p>
+
+          <div class="form-grid">
+            <label style="display:flex;flex-direction:column;gap:4px;font-size:12px;color:var(--muted)">
+              Storage Driver
+              <select name="storage_driver" id="storageDriverSelect">
+                <option value="local">Local Server Storage (/uploads)</option>
+                <option value="s3">Cloud S3 / Cloudflare R2 Bucket</option>
+              </select>
+            </label>
+
+            <label style="display:flex;flex-direction:column;gap:4px;font-size:12px;color:var(--muted)">
+              Bucket Name
+              <input name="s3_bucket" id="s3BucketInput" placeholder="e.g. adyamove-movies">
+            </label>
+
+            <label class="span2" style="display:flex;flex-direction:column;gap:4px;font-size:12px;color:var(--muted)">
+              S3 / R2 Endpoint URL
+              <input name="s3_endpoint" id="s3EndpointInput" placeholder="https://<account_id>.r2.cloudflarestorage.com">
+            </label>
+
+            <label style="display:flex;flex-direction:column;gap:4px;font-size:12px;color:var(--muted)">
+              Access Key ID
+              <input name="s3_access_key" id="s3AccessKeyInput" placeholder="Access key">
+            </label>
+
+            <label style="display:flex;flex-direction:column;gap:4px;font-size:12px;color:var(--muted)">
+              Secret Access Key
+              <input name="s3_secret_key" id="s3SecretKeyInput" type="password" placeholder="Secret access key">
+            </label>
+
+            <label class="span2" style="display:flex;flex-direction:column;gap:4px;font-size:12px;color:var(--muted)">
+              Public CDN / Custom Domain URL
+              <input name="s3_public_url" id="s3PublicUrlInput" placeholder="https://cdn.adyamove.com">
+            </label>
+
+            <div class="span2" style="display:flex;align-items:center;gap:12px">
+              <button class="primary" type="submit">Save Storage Configuration</button>
+              <span id="storageMsg" class="muted"></span>
+            </div>
+          </div>
+        </form>
+
+        <!-- Change Admin Entry Code -->
+        <form id="adminCodeForm" class="upload-form" style="margin-top:20px">
+          <h3>Change Admin Entry Code</h3>
+          <div class="form-grid">
+            <label style="display:flex;flex-direction:column;gap:4px;font-size:12px;color:var(--muted)">Current Entry Code<input name="current_code" type="password" required autocomplete="off" placeholder="Current entry code"></label>
+            <label style="display:flex;flex-direction:column;gap:4px;font-size:12px;color:var(--muted)">New Entry Code<input name="new_code" type="password" required minlength="4" autocomplete="off" placeholder="New entry code (4+ chars)"></label>
+            <div class="span2" style="display:flex;align-items:center;gap:12px">
+              <button class="primary" type="submit">Update Entry Code</button>
+              <span id="codeMsg" class="muted"></span>
+            </div>
+          </div>
+        </form>
+      </div>
     </section>
   </main>
 
+  <!-- Edit Title Modal -->
+  <div id="editModal" class="modal" aria-hidden="true">
+    <div class="dialog" style="max-width:680px;width:95%">
+      <button id="closeEditModal" class="close" aria-label="Close">×</button>
+      <h3 style="margin-bottom:12px">Edit Title Entry</h3>
+      <form id="editTitleForm">
+        <input type="hidden" name="id" id="editId">
+        <div class="form-grid">
+          <label class="span2" style="display:flex;flex-direction:column;gap:4px;font-size:12px;color:var(--muted)">
+            Title<input name="name" id="editName" required maxlength="160">
+          </label>
+          <label style="display:flex;flex-direction:column;gap:4px;font-size:12px;color:var(--muted)">
+            Type
+            <select name="type" id="editType">
+              <option value="movie">Movie</option>
+              <option value="series">Web Series</option>
+            </select>
+          </label>
+          <label style="display:flex;flex-direction:column;gap:4px;font-size:12px;color:var(--muted)">
+            Language
+            <select name="language" id="editLanguage">
+              <option value="Kannada">Kannada</option>
+              <option value="Telugu">Telugu</option>
+              <option value="Tamil">Tamil</option>
+              <option value="Hindi">Hindi</option>
+              <option value="Malayalam">Malayalam</option>
+              <option value="English">English</option>
+              <option value="Bengali">Bengali</option>
+              <option value="Marathi">Marathi</option>
+              <option value="Multi-Audio">Multi-Audio</option>
+              <option value="Other">Other</option>
+            </select>
+          </label>
+          <label style="display:flex;flex-direction:column;gap:4px;font-size:12px;color:var(--muted)">
+            Year<input name="year" id="editYear" type="number">
+          </label>
+          <label style="display:flex;flex-direction:column;gap:4px;font-size:12px;color:var(--muted)">
+            Rating<input name="rating" id="editRating" type="number" step="0.1" min="1" max="10">
+          </label>
+          <label class="span2" style="display:flex;flex-direction:column;gap:4px;font-size:12px;color:var(--muted)">
+            Genre<input name="genre" id="editGenre">
+          </label>
+          <label class="span2" style="display:flex;flex-direction:column;gap:4px;font-size:12px;color:var(--muted)">
+            Poster URL<input name="poster_url" id="editPoster">
+          </label>
+          <label class="span2" style="display:flex;flex-direction:column;gap:4px;font-size:12px;color:var(--muted)">
+            Video URL<input name="video_url" id="editVideoUrl">
+          </label>
+          <label class="span2" style="display:flex;flex-direction:column;gap:4px;font-size:12px;color:var(--muted)">
+            Description<textarea name="description" id="editDesc" rows="3"></textarea>
+          </label>
+          <div class="span2" style="display:flex;align-items:center;gap:12px">
+            <button class="primary" type="submit">Save Changes</button>
+            <span id="editMsg" class="muted"></span>
+          </div>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Video Preview Modal -->
   <div id="previewModal" class="modal" aria-hidden="true">
-    <div class="dialog" style="max-width:720px;width:94%">
+    <div class="dialog" style="max-width:760px;width:95%">
       <button id="closePreview" class="close" aria-label="Close">×</button>
       <h3 id="previewTitle" style="margin-bottom:12px"></h3>
       <video id="previewVideo" controls playsinline style="width:100%;max-height:70vh;border-radius:10px;background:#000"></video>
