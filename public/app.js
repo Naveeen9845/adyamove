@@ -858,6 +858,21 @@ $("#modal").onclick = (e) => {
   if (e.target === $("#modal")) closeModal();
 };
 
+const btnTopSearch = $("#btnTopSearch");
+const topSearchInput = $("#topSearch");
+if (btnTopSearch && topSearchInput) {
+  btnTopSearch.onclick = (e) => {
+    e.preventDefault();
+    e.stopPropagation();
+    topSearchInput.classList.toggle("open");
+    if (topSearchInput.classList.contains("open")) {
+      topSearchInput.focus();
+    } else {
+      topSearchInput.blur();
+    }
+  };
+}
+
 $("#topSearch").oninput = (e) => {
   $("#search").value = e.target.value;
   loadTitles();

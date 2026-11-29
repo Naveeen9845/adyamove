@@ -111,18 +111,32 @@ input { font-family: inherit; }
 
 /* ---- Search ---- */
 .top-search {
-  background: rgba(255,255,255,0.1);
-  border: 1px solid rgba(255,255,255,0.15);
+  background: rgba(255,255,255,0.12);
+  -webkit-backdrop-filter: blur(16px);
+  backdrop-filter: blur(16px);
+  border: 1px solid rgba(255,255,255,0.2);
   border-radius: 999px;
   color: #fff;
-  padding: 7px 14px;
-  font-size: 13px;
+  padding: 8px 14px;
+  font-size: 15px;
   outline: none;
-  width: 130px;
-  transition: width .3s, background .2s;
+  width: 0;
+  max-width: 0;
+  opacity: 0;
+  pointer-events: none;
+  transition: width .3s cubic-bezier(0.16, 1, 0.3, 1), max-width .3s cubic-bezier(0.16, 1, 0.3, 1), opacity .2s ease, padding .2s ease;
 }
-.top-search:focus { width: 180px; background: rgba(255,255,255,0.15); }
-.top-search::placeholder { color: #777; }
+.top-search.open,
+.top-search:focus {
+  width: 170px;
+  max-width: 48vw;
+  opacity: 1;
+  pointer-events: auto;
+  padding: 8px 14px;
+  background: rgba(255,255,255,0.18);
+  box-shadow: 0 0 16px rgba(168, 85, 247, 0.35);
+}
+.top-search::placeholder { color: rgba(255, 255, 255, 0.6); }
 
 /* ---- Buttons ---- */
 .primary {
@@ -209,7 +223,7 @@ input { font-family: inherit; }
 
 .hero {
   position: relative;
-  height: min(92vw, 580px);
+  height: min(96vw, 620px);
   overflow: hidden;
   background: #000;
 }
@@ -240,14 +254,15 @@ input { font-family: inherit; }
   animation: slideUp 0.5s ease 0.1s both;
 }
 .hero-copy {
-  max-width: 520px;
-  background: rgba(14, 14, 20, 0.62);
-  -webkit-backdrop-filter: blur(24px) saturate(190%);
-  backdrop-filter: blur(24px) saturate(190%);
-  border: 1px solid rgba(255, 255, 255, 0.14);
-  box-shadow: 0 12px 36px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.18);
-  border-radius: 20px;
-  padding: 18px 20px;
+  max-width: 660px;
+  width: min(94vw, 660px);
+  background: rgba(14, 14, 22, 0.7);
+  -webkit-backdrop-filter: blur(28px) saturate(190%);
+  backdrop-filter: blur(28px) saturate(190%);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  box-shadow: 0 16px 48px rgba(0, 0, 0, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.22);
+  border-radius: 24px;
+  padding: 26px 28px;
 }
 .hero-badges { display: flex; gap: 6px; margin-bottom: 10px; flex-wrap: wrap; }
 .hero-badges .badge { font-size: 10px; }
