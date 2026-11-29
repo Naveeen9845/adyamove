@@ -53,9 +53,12 @@ async function verifyEntryCode(req, res) {
   if (!code) {
     return res.status(400).json({ error: "Entry code is required." });
   }
-  const row = db.prepare("SELECT value FROM settings WHERE key='admin_code_hash'").get();
+  let row = db.prepare("SELECT value FROM settings WHERE key='admin_code_hash'").get();
   if (!row?.value) {
-    return res.status(503).json({ error: "Admin entry code is not configured on the server." });
+    const defaultCode = (process.env.ADMIN_CODE || process.env.ADMIN_ENTRY_CODE || process.env.ADMIN_PASSWORD || "adyamove9845").trim();
+    const hash = bcrypt.hashSync(defaultCode, 12);
+    db.prepare("INSERT OR REPLACE INTO settings(key,value) VALUES('admin_code_hash',?)").run(hash);
+    row = { value: hash };
   }
   if (!(await bcrypt.compare(code, row.value))) {
     return res.status(401).json({ error: "Incorrect entry code." });

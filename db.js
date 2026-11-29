@@ -80,12 +80,12 @@ CREATE TABLE IF NOT EXISTS settings (
 `);
 db.exec("PRAGMA foreign_keys = ON");
 
-const rawAdminCode = (process.env.ADMIN_CODE || process.env.ADMIN_ENTRY_CODE || process.env.ADMIN_PASSWORD || "").trim();
+const rawAdminCode = (process.env.ADMIN_CODE || process.env.ADMIN_ENTRY_CODE || process.env.ADMIN_PASSWORD || "adyamove9845").trim();
 const existingCode = db.prepare("SELECT value FROM settings WHERE key='admin_code_hash'").get();
 if (!existingCode && rawAdminCode) {
   const hash = bcrypt.hashSync(rawAdminCode, 12);
-  db.prepare("INSERT INTO settings(key,value) VALUES('admin_code_hash',?)").run(hash);
-  console.log("Initial admin entry code configured from environment");
+  db.prepare("INSERT OR REPLACE INTO settings(key,value) VALUES('admin_code_hash',?)").run(hash);
+  console.log("Initial admin entry code configured");
 }
 const adminUserExists = db.prepare("SELECT id FROM users WHERE role='admin' LIMIT 1").get();
 if (!adminUserExists) {
