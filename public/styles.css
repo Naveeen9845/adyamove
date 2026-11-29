@@ -743,31 +743,45 @@ main { padding: 0 0 20px; }
   display: none;
   flex-direction: column;
   animation: fadeIn 0.2s ease;
+  user-select: none;
 }
 .player.open { display: flex; }
 .player-top {
   display: flex;
   align-items: center;
   gap: 10px;
-  padding: 10px 14px;
-  background: rgba(0,0,0,0.8);
-  flex-shrink: 0;
+  padding: 12px 16px;
+  background: linear-gradient(to bottom, rgba(10, 10, 15, 0.92) 0%, rgba(10, 10, 15, 0.6) 75%, transparent 100%);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  z-index: 20;
+  transition: opacity 0.3s cubic-bezier(0.16, 1, 0.3, 1), transform 0.3s cubic-bezier(0.16, 1, 0.3, 1);
 }
 .player-back {
-  background: rgba(255,255,255,0.1);
-  border: none;
+  background: rgba(255,255,255,0.12);
+  border: 1px solid rgba(255,255,255,0.15);
   color: #fff;
-  padding: 7px 14px;
-  border-radius: 8px;
+  padding: 8px 14px;
+  border-radius: 10px;
   font-size: 13px;
+  font-weight: 600;
   cursor: pointer;
   flex-shrink: 0;
-  transition: background .2s;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  transition: all .2s;
 }
-.player-back:hover { background: rgba(255,255,255,0.2); }
-.player-title-wrap { flex: 1; min-width: 0; }
-.player-title-wrap h3 { font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.player-title-wrap small { font-size: 11px; color: var(--muted); }
+.player-back:hover { background: rgba(255,255,255,0.22); }
+.player-title-wrap { flex: 1; min-width: 0; margin-left: 4px; }
+.player-title-wrap h3 { font-size: 15px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.player-title-wrap small { font-size: 12px; color: var(--muted); }
+.player-top-actions { display: flex; align-items: center; gap: 8px; flex-shrink: 0; }
+
 .player-stage {
   flex: 1;
   display: flex;
@@ -783,61 +797,245 @@ main { padding: 0 0 20px; }
   object-fit: contain;
   display: block;
 }
+
+/* Center Controls Overlay */
+.center-controls {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 40px;
+  z-index: 10;
+  pointer-events: none;
+  transition: opacity 0.3s cubic-bezier(0.16, 1, 0.3, 1);
+}
+.center-btn {
+  pointer-events: auto;
+  background: rgba(18, 18, 26, 0.65);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  color: #fff;
+  border-radius: 50%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: transform 0.15s ease, background 0.2s, box-shadow 0.2s;
+  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.55);
+}
+.center-btn:active {
+  transform: scale(0.9);
+}
+.center-btn.play-btn {
+  width: 74px;
+  height: 74px;
+  background: linear-gradient(135deg, rgba(168, 85, 247, 0.88), rgba(236, 72, 153, 0.88));
+  border: 1px solid rgba(255, 255, 255, 0.45);
+  box-shadow: 0 0 32px rgba(168, 85, 247, 0.55);
+}
+.center-btn.rewind-btn, .center-btn.fwd-btn {
+  width: 56px;
+  height: 56px;
+}
+.center-tag {
+  font-size: 10px;
+  font-weight: 800;
+  margin-top: -3px;
+  letter-spacing: -0.5px;
+}
+
+/* Double-Tap Gesture Ripples */
+.tap-ripple {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 38%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 20px;
+  font-weight: 800;
+  color: #fff;
+  background: radial-gradient(circle, rgba(168, 85, 247, 0.35) 0%, rgba(255, 255, 255, 0.05) 70%, transparent 100%);
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.25s ease;
+  z-index: 12;
+}
+.tap-ripple.tap-left { left: 0; border-radius: 0 120px 120px 0; }
+.tap-ripple.tap-right { right: 0; border-radius: 120px 0 0 120px; }
+.tap-ripple.show { opacity: 1; }
+
 .player-spinner {
   position: absolute;
   top: 50%;
   left: 50%;
   transform: translate(-50%, -50%);
-  color: rgba(255,255,255,0.7);
+  color: #fff;
   font-size: 13px;
+  font-weight: 600;
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 8px;
+  gap: 12px;
+  background: rgba(10, 10, 15, 0.8);
+  padding: 16px 24px;
+  border-radius: 14px;
+  backdrop-filter: blur(10px);
+  z-index: 15;
 }
-.player-spinner::before {
-  content: '';
-  width: 32px;
-  height: 32px;
-  border: 3px solid rgba(255,255,255,0.15);
-  border-top-color: #fff;
+.spinner-ring {
+  width: 40px;
+  height: 40px;
+  border: 3.5px solid rgba(168, 85, 247, 0.25);
+  border-top-color: #a855f7;
   border-radius: 50%;
-  animation: spin 0.8s linear infinite;
+  animation: spin 0.75s linear infinite;
 }
+
 .player-controls {
-  background: rgba(0,0,0,0.9);
-  padding: 10px 14px 12px;
-  flex-shrink: 0;
+  background: linear-gradient(to top, rgba(10, 10, 15, 0.96) 0%, rgba(10, 10, 15, 0.7) 75%, transparent 100%);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  padding: 16px 18px 18px;
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  z-index: 20;
+  transition: opacity 0.3s cubic-bezier(0.16, 1, 0.3, 1), transform 0.3s cubic-bezier(0.16, 1, 0.3, 1);
 }
+
+/* Auto-hide controls when playing */
+.cinema-player.hide-controls .player-top {
+  opacity: 0;
+  pointer-events: none;
+  transform: translateY(-10px);
+}
+.cinema-player.hide-controls .player-controls {
+  opacity: 0;
+  pointer-events: none;
+  transform: translateY(10px);
+}
+.cinema-player.hide-controls .center-controls {
+  opacity: 0;
+  pointer-events: none;
+}
+
 .seek-row {
   display: flex;
   align-items: center;
-  gap: 8px;
-  margin-bottom: 10px;
+  gap: 12px;
+  margin-bottom: 12px;
 }
-.time { font-size: 12px; color: var(--muted); flex-shrink: 0; }
-#seekBar {
+.time {
+  font-size: 13px;
+  font-weight: 600;
+  color: rgba(255,255,255,0.85);
+  font-family: monospace;
+  flex-shrink: 0;
+}
+.seek-wrap {
+  position: relative;
   flex: 1;
+  display: flex;
+  align-items: center;
+  height: 24px;
+}
+.buffer-bar {
+  position: absolute;
+  left: 0;
+  top: 50%;
+  transform: translateY(-50%);
+  height: 5px;
+  background: rgba(255, 255, 255, 0.32);
+  border-radius: 4px;
+  width: 0%;
+  pointer-events: none;
+  transition: width 0.25s linear;
+}
+#seekBar {
+  position: relative;
+  z-index: 2;
+  width: 100%;
+  height: 5px;
   -webkit-appearance: none;
-  height: 4px;
-  border-radius: 2px;
-  background: rgba(255,255,255,0.2);
+  background: rgba(255, 255, 255, 0.15);
+  border-radius: 4px;
   outline: none;
   cursor: pointer;
 }
 #seekBar::-webkit-slider-thumb {
   -webkit-appearance: none;
-  width: 14px;
-  height: 14px;
+  width: 16px;
+  height: 16px;
   border-radius: 50%;
   background: #fff;
+  box-shadow: 0 0 12px rgba(168, 85, 247, 0.95), 0 2px 6px rgba(0,0,0,0.7);
   cursor: pointer;
+  transition: transform 0.15s ease;
 }
+#seekBar:active::-webkit-slider-thumb {
+  transform: scale(1.35);
+}
+
 .ctrl-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
-.ctrl-left, .ctrl-right { display: flex; align-items: center; gap: 8px; }
+.ctrl-left, .ctrl-right { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .ctrl-btn {
-  background: rgba(255,255,255,0.1);
+  background: rgba(255,255,255,0.12);
+  border: 1px solid rgba(255,255,255,0.12);
+  color: #fff;
+  padding: 8px 12px;
+  border-radius: 9px;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  transition: all .15s;
+}
+.ctrl-btn:hover { background: rgba(255,255,255,0.22); border-color: rgba(255,255,255,0.3); }
+.primary-ctrl {
+  background: linear-gradient(135deg, var(--accent), var(--accent-2));
+  font-size: 16px;
+  padding: 8px 16px;
   border: none;
+  box-shadow: 0 2px 10px rgba(168, 85, 247, 0.4);
+}
+.primary-ctrl:hover { opacity: 0.9; }
+
+/* Rotate Button Styling */
+.rotate-btn {
+  background: linear-gradient(135deg, rgba(168, 85, 247, 0.25), rgba(236, 72, 153, 0.25)) !important;
+  border: 1px solid rgba(168, 85, 247, 0.55) !important;
+  color: #fff !important;
+  font-weight: 700 !important;
+}
+.rotate-btn:hover {
+  background: linear-gradient(135deg, rgba(168, 85, 247, 0.45), rgba(236, 72, 153, 0.45)) !important;
+}
+
+/* Forced CSS Landscape for Mobile Phones (ಫೋನ್ ಅಡ್ಡ ಮಾಡಿ ನೋಡೋಕೆ) */
+.player.force-landscape {
+  position: fixed !important;
+  top: 0 !important;
+  left: 0 !important;
+  width: 100vh !important;
+  height: 100vw !important;
+  max-width: 100vh !important;
+  max-height: 100vw !important;
+  transform-origin: top left !important;
+  transform: rotate(90deg) translateY(-100%) !important;
+  z-index: 999999 !important;
+  overflow: hidden !important;
+}
+.player.force-landscape #video {
+  object-fit: contain;
+}
   color: #fff;
   padding: 7px 11px;
   border-radius: 8px;

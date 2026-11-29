@@ -547,6 +547,75 @@ async function savePlaybackProgress(force = false) {
   progressMap.set(currentPlaying.id, { position_sec: pos, duration_sec: dur, updated_at: new Date().toISOString() });
 }
 
+let autoHideTimer = null;
+let isForcedLandscape = false;
+
+function resetControlAutoHide() {
+  const player = document.getElementById("player");
+  const v = document.getElementById("video");
+  if (!player || !player.classList.contains("open")) return;
+  player.classList.remove("hide-controls");
+  clearTimeout(autoHideTimer);
+  if (v && !v.paused) {
+    autoHideTimer = setTimeout(() => {
+      if (v && !v.paused) {
+        player.classList.add("hide-controls");
+      }
+    }, 2800);
+  }
+}
+
+function showRipple(side) {
+  const el = document.getElementById(side === "left" ? "doubleTapLeft" : "doubleTapRight");
+  if (!el) return;
+  el.classList.add("show");
+  clearTimeout(el._timer);
+  el._timer = setTimeout(() => el.classList.remove("show"), 500);
+}
+
+async function toggleLandscape() {
+  const player = document.getElementById("player");
+  if (!player) return;
+
+  // 1. Try modern Screen Orientation API with Fullscreen
+  if (screen.orientation && screen.orientation.lock) {
+    try {
+      if (!document.fullscreenElement) {
+        if (player.requestFullscreen) {
+          await player.requestFullscreen().catch(() => {});
+        } else if (player.webkitRequestFullscreen) {
+          await player.webkitRequestFullscreen().catch(() => {});
+        }
+      }
+      const isCurrentlyLandscape = screen.orientation.type && screen.orientation.type.startsWith("landscape");
+      if (isCurrentlyLandscape) {
+        await screen.orientation.lock("portrait").catch(() => {});
+        showVlcOsd("Portrait Mode 📱");
+        toast("Portrait Mode");
+      } else {
+        await screen.orientation.lock("landscape").catch(() => {});
+        showVlcOsd("Landscape Mode 📱↔️");
+        toast("Landscape Cinema (ಅಡ್ಡ ಪರದೆ) 📱↔️");
+      }
+      return;
+    } catch (err) {
+      console.warn("Screen orientation lock fallback to CSS:", err);
+    }
+  }
+
+  // 2. CSS forced landscape rotation fallback (works even if phone auto-rotate is off)
+  isForcedLandscape = !isForcedLandscape;
+  if (isForcedLandscape) {
+    player.classList.add("force-landscape");
+    showVlcOsd("Landscape Mode 📱↔️");
+    toast("Landscape Cinema (ಅಡ್ಡ ಪರದೆ) 📱↔️");
+  } else {
+    player.classList.remove("force-landscape");
+    showVlcOsd("Portrait Mode 📱");
+    toast("Portrait Mode");
+  }
+}
+
 async function play(id) {
   const t = allTitles.find((x) => x.id === id) || filteredTitles.find((x) => x.id === id) || getOfflineMap()[String(id)] || (await api(`/api/titles/${id}`)).title;
   if (!t?.video_url) {
@@ -555,20 +624,28 @@ async function play(id) {
   }
   currentPlaying = t;
   const v = $("#video");
+  const player = $("#player");
+
+  // Immediate UI response — opens player in 0ms!
+  player.classList.add("open");
+  player.classList.remove("hide-controls");
+  player.setAttribute("aria-hidden", "false");
   $("#playingTitle").textContent = t.name;
   $("#playingMeta").textContent = [t.language, t.year, t.genre].filter(Boolean).join(" · ");
   $("#playerSpinner").hidden = false;
   $("#speedSelect").value = "1";
   v.playbackRate = 1;
+
   let playSrc = t.video_url;
-  if ("caches" in window) {
-    const cache = await caches.open("adyamove-offline-v1");
-    const cached = await cache.match(`/offline-video/${id}`);
-    if (cached) playSrc = URL.createObjectURL(await cached.blob());
-  }
   v.src = playSrc;
-  $("#player").classList.add("open");
-  $("#player").setAttribute("aria-hidden", "false");
+  v.preload = "auto";
+  v.load();
+
+  // Instant playback in the user interaction event loop
+  const p = v.play();
+  if (p !== undefined) {
+    p.catch(() => {});
+  }
 
   const savedPos = progressMap.get(t.id)?.position_sec || 0;
   v.onloadedmetadata = () => {
@@ -580,17 +657,45 @@ async function play(id) {
     $("#playerSpinner").hidden = true;
     v.play().catch(() => {});
   };
+
+  // Check offline storage in background
+  if ("caches" in window && !playSrc.startsWith("blob:")) {
+    caches.open("adyamove-offline-v1").then((cache) => {
+      cache.match(`/offline-video/${id}`).then((cached) => {
+        if (cached && currentPlaying?.id === id) {
+          cached.blob().then((blob) => {
+            const cur = v.currentTime;
+            v.src = URL.createObjectURL(blob);
+            v.currentTime = cur;
+            v.play().catch(() => {});
+          });
+        }
+      });
+    }).catch(() => {});
+  }
+  resetControlAutoHide();
 }
 
 function closePlayer() {
   savePlaybackProgress(true);
   const v = $("#video");
+  const player = $("#player");
   v.pause();
   v.removeAttribute("src");
   v.load();
   currentPlaying = null;
-  $("#player").classList.remove("open");
-  $("#player").setAttribute("aria-hidden", "true");
+  clearTimeout(autoHideTimer);
+  isForcedLandscape = false;
+  player.classList.remove("open", "hide-controls", "force-landscape");
+  player.setAttribute("aria-hidden", "true");
+
+  if (document.fullscreenElement) {
+    document.exitFullscreen().catch(() => {});
+  }
+  if (screen.orientation && screen.orientation.unlock) {
+    try { screen.orientation.unlock(); } catch {}
+  }
+
   renderContinue();
   renderTrending();
   loadTitles();
@@ -658,12 +763,20 @@ function setupPlayerControls() {
   const v = $("#video");
   const seekBar = $("#seekBar");
   const playBtn = $("#btnPlayPause");
+  const player = $("#player");
+  const stage = $("#playerStage");
 
   const syncPlayBtn = () => {
     playBtn.textContent = v.paused ? "▶" : "⏸";
+    const centerIcon = document.getElementById("centerPlayIcon");
+    if (centerIcon) {
+      centerIcon.innerHTML = v.paused
+        ? '<polygon points="6 3 20 12 6 21 6 3"/>'
+        : '<rect x="6" y="4" width="4" height="16"/><rect x="14" y="4" width="4" height="16"/>';
+    }
   };
 
-  playBtn.onclick = () => {
+  const togglePlayPause = () => {
     if (v.paused) {
       v.play().catch(() => {});
       showVlcOsd("▶ Play");
@@ -671,32 +784,79 @@ function setupPlayerControls() {
       v.pause();
       showVlcOsd("⏸ Pause");
     }
+    resetControlAutoHide();
   };
-  v.onclick = () => {
-    if (v.paused) {
-      v.play().catch(() => {});
-      showVlcOsd("▶ Play");
+
+  playBtn.onclick = togglePlayPause;
+
+  // Center Controls
+  const btnCenterPlay = document.getElementById("btnCenterPlay");
+  if (btnCenterPlay) btnCenterPlay.onclick = togglePlayPause;
+
+  const btnCenterRewind = document.getElementById("btnCenterRewind");
+  if (btnCenterRewind) {
+    btnCenterRewind.onclick = () => {
+      v.currentTime = Math.max(0, v.currentTime - 10);
+      showRipple("left");
+      showVlcOsd("↺ -10s");
+      resetControlAutoHide();
+    };
+  }
+
+  const btnCenterForward = document.getElementById("btnCenterForward");
+  if (btnCenterForward) {
+    btnCenterForward.onclick = () => {
+      v.currentTime = Math.min(v.duration || v.currentTime + 10, v.currentTime + 10);
+      showRipple("right");
+      showVlcOsd("+10s ↻");
+      resetControlAutoHide();
+    };
+  }
+
+  // Rotate / Landscape Mode Buttons (Top & Bottom)
+  const btnRotateTop = document.getElementById("btnRotateTop");
+  if (btnRotateTop) btnRotateTop.onclick = toggleLandscape;
+  const btnRotateBottom = document.getElementById("btnRotateBottom");
+  if (btnRotateBottom) btnRotateBottom.onclick = toggleLandscape;
+
+  // Show/Hide Controls on interaction
+  ["mousemove", "click", "touchstart"].forEach((evt) => {
+    player.addEventListener(evt, () => {
+      resetControlAutoHide();
+    }, { passive: true });
+  });
+
+  stage.onclick = (e) => {
+    if (e.target.closest("button, select, input, label")) return;
+    if (player.classList.contains("hide-controls")) {
+      resetControlAutoHide();
     } else {
-      v.pause();
-      showVlcOsd("⏸ Pause");
+      resetControlAutoHide();
     }
   };
+
   $("#btnBack10").onclick = () => {
     v.currentTime = Math.max(0, v.currentTime - 10);
+    showRipple("left");
     showVlcOsd("↺ -10s");
+    resetControlAutoHide();
   };
   $("#btnFwd10").onclick = () => {
     v.currentTime = Math.min(v.duration || v.currentTime + 10, v.currentTime + 10);
+    showRipple("right");
     showVlcOsd("+10s ↻");
+    resetControlAutoHide();
   };
   $("#btnMute").onclick = () => {
     v.muted = !v.muted;
     $("#btnMute").textContent = v.muted ? "🔇" : "🔊";
     showVlcOsd(v.muted ? "Muted 🔇" : "Unmuted 🔊");
+    resetControlAutoHide();
   };
   $("#speedSelect").onchange = (e) => {
     v.playbackRate = Number(e.target.value || 1);
     showVlcOsd(`Speed: ${v.playbackRate}×`);
+    resetControlAutoHide();
   };
   $("#btnPip").hidden = !document.pictureInPictureEnabled;
   $("#btnPip").onclick = () => {
@@ -704,14 +864,17 @@ function setupPlayerControls() {
     else v.requestPictureInPicture?.().catch(() => {});
   };
   $("#btnFullscreen").onclick = () => {
-    const el = $("#player");
     if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
-    else el.requestFullscreen?.().catch(() => {});
+    else player.requestFullscreen?.().catch(() => {});
   };
 
-  v.onplay = syncPlayBtn;
+  v.onplay = () => {
+    syncPlayBtn();
+    resetControlAutoHide();
+  };
   v.onpause = () => {
     syncPlayBtn();
+    resetControlAutoHide();
     savePlaybackProgress(true);
   };
   v.onwaiting = () => {
@@ -719,6 +882,14 @@ function setupPlayerControls() {
   };
   v.oncanplay = () => {
     $("#playerSpinner").hidden = true;
+  };
+  v.onprogress = () => {
+    if (v.duration > 0 && v.buffered.length > 0) {
+      const bufferedEnd = v.buffered.end(v.buffered.length - 1);
+      const pct = Math.min(100, (bufferedEnd / v.duration) * 100);
+      const bBar = document.getElementById("bufferBar");
+      if (bBar) bBar.style.width = `${pct}%`;
+    }
   };
   v.ontimeupdate = () => {
     if (v.duration > 0) {
@@ -730,6 +901,7 @@ function setupPlayerControls() {
   };
   seekBar.oninput = () => {
     if (v.duration > 0) v.currentTime = (Number(seekBar.value) / 100) * v.duration;
+    resetControlAutoHide();
   };
 
   // VLC Volume slider with 200% boost
@@ -787,18 +959,25 @@ function setupPlayerControls() {
   let lastTap = 0;
   v.addEventListener("touchend", (e) => {
     const now = Date.now();
-    if (now - lastTap < 320 && e.changedTouches && e.changedTouches[0]) {
+    if (now - lastTap < 340 && e.changedTouches && e.changedTouches[0]) {
       const rect = v.getBoundingClientRect();
       const x = e.changedTouches[0].clientX - rect.left;
-      if (x < rect.width * 0.4) {
+      if (x < rect.width * 0.42) {
         v.currentTime = Math.max(0, v.currentTime - 10);
+        showRipple("left");
         showVlcOsd("↺ -10s");
-      } else if (x > rect.width * 0.6) {
+        resetControlAutoHide();
+      } else if (x > rect.width * 0.58) {
         v.currentTime = Math.min(v.duration || v.currentTime + 10, v.currentTime + 10);
+        showRipple("right");
         showVlcOsd("+10s ↻");
+        resetControlAutoHide();
       }
+      lastTap = 0;
+      return;
     }
     lastTap = now;
+    resetControlAutoHide();
   });
 
   // VLC Keyboard Shortcuts
